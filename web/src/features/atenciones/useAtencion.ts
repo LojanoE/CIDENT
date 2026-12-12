@@ -1,17 +1,18 @@
 import type { Atencion } from "@cident/shared";
 import { createContext, useContext } from "react";
+import type { EstadoGuardado } from "../../lib/useAutoguardado";
 
 /** Lo que `AtencionLayout` comparte con sus pestañas. */
 export interface ContextoAtencion {
+  /** La atención en vivo (el layout la escucha con `onSnapshot`). */
   atencion: Atencion;
-  /** Sustituye la atención en memoria tras guardarla (el layout refleja estado y título). */
-  alActualizar: (atencion: Atencion) => void;
   /**
-   * La Ficha registra aquí su guardado cuando tiene cambios sin guardar (y `null` cuando no),
-   * para que «Finalizar» desde cualquier pestaña los guarde antes. Devuelve `false` si el
-   * formulario no es válido y no se pudo guardar.
+   * La pestaña con autoguardado registra aquí cómo guardar lo pendiente (y `null` al salir),
+   * para que «Terminar atención» lo guarde antes. Devuelve `false` si no se pudo guardar.
    */
   registrarGuardadoPendiente: (guardar: (() => Promise<boolean>) | null) => void;
+  /** Estado de guardado de la pestaña visible, que el layout muestra en un solo lugar. */
+  reportarGuardado: (estado: EstadoGuardado) => void;
 }
 
 export const AtencionContext = createContext<ContextoAtencion | null>(null);

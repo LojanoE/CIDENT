@@ -1,7 +1,7 @@
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useAuth } from "../../app/AuthProvider";
-import { Badge, Button, Card, CardBody, CardHeader, ConfirmarDialog, Spinner } from "../../components/ui";
+import { Button, Card, CardBody, CardHeader, ConfirmarDialog, Spinner } from "../../components/ui";
 import { cn } from "../../lib/cn";
 import { useEsEscritorio } from "../../lib/useMediaQuery";
 import { soportaWebGL } from "../../lib/webgl";
@@ -55,7 +55,7 @@ export function OdontogramaPage() {
   const { sesion } = useAuth();
   const escritorio = useEsEscritorio();
 
-  const { atencion } = useAtencion();
+  const { atencion, reportarGuardado } = useAtencion();
   const [seleccion, setSeleccion] = useState<SeleccionOdontograma | null>(null);
   const [cuadranteElegido, setCuadranteElegido] = useState<number | null>(null);
   const [vista, setVista] = useState<"2d" | "3d">(vistaInicial);
@@ -81,6 +81,12 @@ export function OdontogramaPage() {
     soloLectura,
   });
   const { items: plan } = usePlan(patientId ?? "", sesion?.centroId ?? "");
+
+  // El estado de guardado se muestra en un solo lugar: el encabezado de la atención.
+  const estadoOdo = odo.guardando ? "guardando" : odo.sucio ? "pendiente" : odo.error ? "error" : "guardado";
+  useEffect(() => {
+    if (!soloLectura) reportarGuardado(estadoOdo);
+  }, [estadoOdo, soloLectura, reportarGuardado]);
 
   if (!patientId || !visitId || !sesion) {
     return null;
@@ -109,21 +115,10 @@ export function OdontogramaPage() {
       : dienteSeleccionado?.general
     : undefined;
 
-  const estadoGuardado = odo.guardando ? "Guardando…" : odo.sucio ? "Cambios sin guardar" : "Guardado";
   const error = odo.error;
 
   return (
     <div className="space-y-4">
-      <p role="status" className="text-sm text-ink-soft">
-        {estadoGuardado}
-      </p>
-
-      {soloLectura && (
-        <p className="rounded-md border border-line bg-surface p-3 text-sm text-ink-soft">
-          Esta atención está finalizada y no se puede modificar.
-        </p>
-      )}
-
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}
@@ -267,9 +262,6 @@ export function OdontogramaPage() {
             </CardBody>
           </Card>
 
-          {odo.sucio && !odo.guardando && !soloLectura && (
-            <Badge tone="warn">Cambios pendientes de autoguardado</Badge>
-          )}
         </div>
       </div>
 

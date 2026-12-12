@@ -1,6 +1,7 @@
 import { Outlet, createBrowserRouter } from "react-router-dom";
 import { AppShell } from "../components/layout";
-import { AtencionFormPage } from "../features/atenciones/AtencionFormPage";
+import { ConsultaPage } from "../features/atenciones/ConsultaPage";
+import { NuevaAtencionPage } from "../features/atenciones/NuevaAtencionPage";
 import { AtencionLayout } from "../features/atenciones/AtencionLayout";
 import { AtencionesListPage } from "../features/atenciones/AtencionesListPage";
 import { LoginPage } from "../features/auth/LoginPage";
@@ -74,12 +75,12 @@ export const router = createBrowserRouter([
                 path: "atenciones",
                 children: [
                   { index: true, element: <AtencionesListPage /> },
-                  { path: "nueva", element: <AtencionFormPage /> },
+                  { path: "nueva", element: <NuevaAtencionPage /> },
                   {
                     path: ":visitId",
                     element: <AtencionLayout />,
                     children: [
-                      { index: true, element: <AtencionFormPage /> },
+                      { index: true, element: <ConsultaPage /> },
                       {
                         path: "odontograma",
                         lazy: async () => ({

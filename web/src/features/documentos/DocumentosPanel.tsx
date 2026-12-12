@@ -465,11 +465,6 @@ export function DocumentosPanel() {
           {error}
         </p>
       )}
-      {soloLectura && (
-        <p className="rounded-md border border-line bg-surface p-3 text-sm text-ink-soft">
-          La atención está finalizada: solo puedes consultar y descargar los documentos ya emitidos.
-        </p>
-      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

@@ -95,7 +95,7 @@ export function PacienteLayout() {
           </span>
         }
         actions={
-          !enAtencionNueva && (
+          !enAtencion && !enAtencionNueva && (
             <Link to={`/pacientes/${paciente.patientId}/atenciones/nueva`} className={estiloBoton()}>
               <Plus aria-hidden className="h-4 w-4" />
               Nueva atención

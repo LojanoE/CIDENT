@@ -1,8 +1,26 @@
 import type { Atencion } from "@cident/shared";
-import { Ban, CheckCircle2, ClipboardList, FileText, Lock, Paperclip, Stethoscope, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, Outlet, useNavigate, useParams } from "react-router-dom";
+import { doc, onSnapshot } from "firebase/firestore";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Ban,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ClipboardList,
+  Cloud,
+  CloudOff,
+  Loader2,
+  Lock,
+  MoreHorizontal,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../../app/AuthProvider";
+import { db } from "../../app/firebase";
+import { StickyActions } from "../../components/layout";
 import {
   Badge,
   Button,
@@ -16,17 +34,23 @@ import {
   estiloBoton,
   useToast,
 } from "../../components/ui";
+import { cn } from "../../lib/cn";
 import { mensajeError } from "../../lib/mensajeError";
-import {
-  anularAtencion,
-  eliminarAtencion,
-  finalizarAtencion,
-  obtenerAtencion,
-  reabrirAtencion,
-} from "./atencionesApi";
+import type { EstadoGuardado } from "../../lib/useAutoguardado";
+import { etiquetaDiaLarga } from "../agenda/fechas";
+import { anularAtencion, eliminarAtencion, finalizarAtencion, reabrirAtencion } from "./atencionesApi";
+import { PASOS, checklistCierre, consultaCompleta, pasoDeRuta } from "./pasos";
 import { AtencionContext, type ContextoAtencion } from "./useAtencion";
 
-/** «hace 5 min», «hace 2 h»… para el indicador de último guardado. */
+type Accion = "finalizar" | "reabrir" | "eliminar" | "anular";
+
+/** Fecha local legible de una marca ISO (en UTC sería el día siguiente por la noche en Ecuador). */
+function fechaLocal(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso.slice(0, 10) : d.toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** «hace 5 min», «hace 2 h»… para el indicador de guardado. */
 function hace(iso: string | undefined): string | null {
   if (!iso) return null;
   const min = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
@@ -35,56 +59,119 @@ function hace(iso: string | undefined): string | null {
   if (min < 60) return `hace ${min} min`;
   const h = Math.floor(min / 60);
   if (h < 24) return `hace ${h} h`;
-  return `el ${iso.slice(0, 10)}`;
+  return `el ${fechaLocal(iso)}`;
 }
 
-type Accion = "finalizar" | "reabrir" | "eliminar" | "anular";
+function IndicadorGuardado({ estado, actualizado }: { estado: EstadoGuardado; actualizado?: string }) {
+  if (estado === "guardando" || estado === "pendiente") {
+    return (
+      <span role="status" className="inline-flex items-center gap-1.5 text-13 text-ink-soft">
+        <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" />
+        Guardando…
+      </span>
+    );
+  }
+  if (estado === "error" || estado === "invalido") {
+    return (
+      <span role="status" className="inline-flex items-center gap-1.5 text-13 font-medium text-danger">
+        <CloudOff aria-hidden className="h-3.5 w-3.5" />
+        {estado === "invalido" ? "Revisa los campos marcados" : "No se pudo guardar"}
+      </span>
+    );
+  }
+  const cuando = hace(actualizado);
+  return (
+    <span role="status" className="inline-flex items-center gap-1.5 text-13 text-ink-soft">
+      <Cloud aria-hidden className="h-3.5 w-3.5" />
+      Guardado{cuando ? ` ${cuando}` : ""}
+    </span>
+  );
+}
 
-/** Revisión suave previa a finalizar: informa, no bloquea. */
-function checklist(a: Atencion): { texto: string; ok: boolean }[] {
-  return [
-    { texto: "Motivo de consulta completado", ok: a.motivo.trim().length > 0 },
-    { texto: "Examen estomatognático completado", ok: a.examenEstomatognatico.trim().length > 0 },
-  ];
+/** Menú «Más» con las acciones poco frecuentes o destructivas, lejos de la acción principal. */
+function MenuMas({ opciones }: { opciones: { etiqueta: string; icono: ReactNode; onClick: () => void; peligro?: boolean }[] }) {
+  const [abierto, setAbierto] = useState(false);
+  const raiz = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!abierto) return;
+    const cerrar = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !raiz.current?.contains(e.target as Node)) setAbierto(false);
+    };
+    document.addEventListener("mousedown", cerrar);
+    document.addEventListener("keydown", cerrar);
+    return () => {
+      document.removeEventListener("mousedown", cerrar);
+      document.removeEventListener("keydown", cerrar);
+    };
+  }, [abierto]);
+  if (opciones.length === 0) return null;
+  return (
+    <div ref={raiz} className="relative">
+      <Button variant="ghost" size="sm" aria-label="Más acciones" aria-expanded={abierto} onClick={() => setAbierto((a) => !a)}>
+        <MoreHorizontal aria-hidden className="h-5 w-5" />
+      </Button>
+      {abierto && (
+        <ul role="menu" className="absolute right-0 z-30 mt-1 min-w-52 rounded-xl border border-line bg-surface p-1 shadow-suave">
+          {opciones.map((o) => (
+            <li key={o.etiqueta} role="none">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setAbierto(false);
+                  o.onClick();
+                }}
+                className={cn(
+                  "flex min-h-touch w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-accent-wash",
+                  o.peligro ? "text-danger" : "text-ink",
+                )}
+              >
+                {o.icono}
+                {o.etiqueta}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 /**
- * Marco de una atención existente: título, barra de estado (finalizar / reabrir / eliminar / anular,
- * visible en las cuatro pestañas) y las pestañas (Ficha, Odontograma, Documentos, Adjuntos). Carga la
- * atención una vez y la comparte con las pestañas por contexto.
- * No monta ninguna guarda de cambios: la única vive en la Ficha, porque `useBlocker` es único por router.
+ * Marco de una atención: título, estado en lenguaje claro («En curso» / «Cerrada»), pasos
+ * (Consulta, Odontograma, Documentos, Adjuntos) y una sola barra de acción abajo. Escucha la
+ * atención en vivo y la comparte con los pasos por contexto.
  */
 export function AtencionLayout() {
   const { patientId, visitId } = useParams<{ patientId: string; visitId: string }>();
   const { sesion } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const toast = useToast();
   const [atencion, setAtencion] = useState<Atencion | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [accion, setAccion] = useState<Accion | null>(null);
   const [procesando, setProcesando] = useState(false);
   const [motivoAnulacion, setMotivoAnulacion] = useState("");
+  const [estadoGuardado, setEstadoGuardado] = useState<EstadoGuardado>("guardado");
   const guardadoPendiente = useRef<(() => Promise<boolean>) | null>(null);
 
   useEffect(() => {
     if (!patientId || !visitId) return;
-    let vigente = true;
     setAtencion(undefined);
-    obtenerAtencion(patientId, visitId)
-      .then((a) => vigente && setAtencion(a))
-      .catch((err) => vigente && setError(mensajeError(err)));
-    return () => {
-      vigente = false;
-    };
+    return onSnapshot(
+      doc(db, "patients", patientId, "visits", visitId),
+      (snap) => setAtencion(snap.exists() ? (snap.data() as Atencion) : null),
+      (err) => setError(mensajeError(err)),
+    );
   }, [patientId, visitId]);
 
-  const alActualizar = useCallback((nueva: Atencion) => setAtencion(nueva), []);
   const registrarGuardadoPendiente = useCallback((fn: (() => Promise<boolean>) | null) => {
     guardadoPendiente.current = fn;
   }, []);
   const contexto = useMemo<ContextoAtencion | null>(
-    () => (atencion ? { atencion, alActualizar, registrarGuardadoPendiente } : null),
-    [atencion, alActualizar, registrarGuardadoPendiente],
+    () => (atencion ? { atencion, registrarGuardadoPendiente, reportarGuardado: setEstadoGuardado } : null),
+    [atencion, registrarGuardadoPendiente],
   );
 
   const cerrarDialogo = () => {
@@ -92,30 +179,22 @@ export function AtencionLayout() {
     setMotivoAnulacion("");
   };
 
-  const recargar = async () => {
-    if (!patientId || !visitId) return;
-    const actualizada = await obtenerAtencion(patientId, visitId);
-    if (actualizada) setAtencion(actualizada);
-  };
-
   const ejecutar = async () => {
     if (!patientId || !visitId || !sesion || !accion) return;
     setProcesando(true);
     try {
       if (accion === "finalizar") {
-        // Si la Ficha tiene cambios sin guardar se guardan primero; si no son válidos, no se finaliza.
+        // Lo que quede pendiente de la consulta se guarda antes de cerrar.
         if (guardadoPendiente.current && !(await guardadoPendiente.current())) {
           cerrarDialogo();
-          toast.error("Corrige los errores de la Ficha antes de finalizar.");
+          toast.error("Hay datos de la consulta que no se pudieron guardar. Revísalos antes de terminar.");
           return;
         }
         await finalizarAtencion(patientId, visitId, sesion.uid);
-        await recargar();
-        toast.ok("Atención finalizada. Si necesitas corregir algo, usa «Reabrir para editar».");
+        toast.ok("Atención terminada y cerrada.");
       } else if (accion === "reabrir") {
         await reabrirAtencion(patientId, visitId, sesion.uid);
-        await recargar();
-        toast.ok("Atención reabierta: vuelve a ser un borrador editable.");
+        toast.ok("Atención reabierta: ya puedes corregirla.");
       } else if (accion === "eliminar") {
         await eliminarAtencion(patientId, visitId);
         toast.ok("Borrador eliminado.");
@@ -123,7 +202,6 @@ export function AtencionLayout() {
         return;
       } else {
         await anularAtencion(patientId, visitId, motivoAnulacion.trim());
-        await recargar();
         toast.ok("Atención anulada.");
       }
       cerrarDialogo();
@@ -166,30 +244,38 @@ export function AtencionLayout() {
   }
 
   const base = `/pacientes/${patientId}/atenciones/${visitId}`;
-  const guardado = hace(atencion.updatedAt ?? atencion.createdAt);
+  const enCurso = atencion.estado === "draft";
+  const paso = pasoDeRuta(pathname, base);
+  const indicePaso = PASOS.findIndex((p) => p.paso === paso);
+  const siguiente = PASOS[indicePaso + 1];
+  const consultaOk = consultaCompleta(atencion);
+
+  const opcionesMas = [
+    ...(enCurso
+      ? [{ etiqueta: "Eliminar borrador", icono: <Trash2 aria-hidden className="h-4 w-4" />, onClick: () => setAccion("eliminar"), peligro: true }]
+      : []),
+    ...(atencion.estado === "final" && sesion?.rol === "admin"
+      ? [{ etiqueta: "Anular atención", icono: <Ban aria-hidden className="h-4 w-4" />, onClick: () => setAccion("anular"), peligro: true }]
+      : []),
+  ];
 
   return (
     <AtencionContext.Provider value={contexto}>
       <div className="space-y-4">
-        <div className="space-y-1">
+        <div className="space-y-2">
           <Link
             to={`/pacientes/${patientId}/atenciones`}
-            className="text-13 text-ink-soft hover:text-ink"
+            className="inline-flex items-center gap-1 text-13 text-ink-soft hover:text-ink"
           >
+            <ChevronLeft aria-hidden className="h-4 w-4" />
             Todas las atenciones
           </Link>
-          <h2 className="flex flex-wrap items-baseline gap-x-2 text-xl font-semibold">
-            <span>Atención del</span>
-            <span className="font-mono">{atencion.fecha}</span>
-          </h2>
-        </div>
-
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface p-3">
-            {atencion.estado === "draft" && <Badge tone="warn">Borrador</Badge>}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h2 className="text-xl font-semibold first-letter:uppercase">Atención del {etiquetaDiaLarga(atencion.fecha)}</h2>
+            {enCurso && <Badge tone="accent">En curso</Badge>}
             {atencion.estado === "final" && (
               <Badge tone="ok" icon={<Lock aria-hidden className="h-3 w-3" />}>
-                Finalizada
+                Cerrada
               </Badge>
             )}
             {atencion.estado === "anulada" && (
@@ -197,93 +283,112 @@ export function AtencionLayout() {
                 Anulada
               </Badge>
             )}
-            {atencion.estado === "draft" && (
-              <span className="text-13 text-ink-soft">
-                Se edita libremente.{guardado ? ` Último guardado ${guardado}.` : ""}
-              </span>
-            )}
-            {atencion.estado === "final" && (
-              <span className="text-13 text-ink-soft">Solo lectura. Reábrela si necesitas corregirla.</span>
-            )}
-
-            <div className="ml-auto flex flex-wrap gap-2">
-              {atencion.estado === "draft" && (
-                <>
-                  <Button variant="ghost" size="sm" onClick={() => setAccion("eliminar")}>
-                    <Trash2 aria-hidden className="h-4 w-4" />
-                    Eliminar
-                  </Button>
-                  <Button size="sm" onClick={() => setAccion("finalizar")}>
-                    <CheckCircle2 aria-hidden className="h-4 w-4" />
-                    Finalizar atención
-                  </Button>
-                </>
-              )}
+            {enCurso && <IndicadorGuardado estado={estadoGuardado} actualizado={atencion.updatedAt ?? atencion.createdAt} />}
+            <div className="ml-auto flex items-center gap-2">
               {atencion.estado === "final" && (
-                <>
-                  {sesion?.rol === "admin" && (
-                    <Button variant="ghost" size="sm" onClick={() => setAccion("anular")}>
-                      <Ban aria-hidden className="h-4 w-4" />
-                      Anular
-                    </Button>
-                  )}
-                  <Button variant="secondary" size="sm" onClick={() => setAccion("reabrir")}>
-                    Reabrir para editar
-                  </Button>
-                </>
+                <Button variant="secondary" size="sm" onClick={() => setAccion("reabrir")}>
+                  <RotateCcw aria-hidden className="h-4 w-4" />
+                  Reabrir para corregir
+                </Button>
               )}
+              <MenuMas opciones={opcionesMas} />
             </div>
           </div>
 
+          {atencion.estado === "final" && (
+            <p className="flex items-start gap-2 rounded-xl border border-line bg-surface p-3 text-sm text-ink-soft">
+              <Lock aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+              Cerrada{atencion.finalizedAt ? ` el ${fechaLocal(atencion.finalizedAt)}` : ""}. Todo queda en solo lectura
+              y los documentos emitidos se pueden descargar. Si necesitas cambiar algo, pulsa «Reabrir para corregir».
+            </p>
+          )}
           {atencion.estado === "anulada" && (
-            <p role="alert" className="rounded-md border border-danger/30 bg-danger/10 p-3 text-sm text-danger">
-              Atención anulada{atencion.anuladaAt ? ` el ${atencion.anuladaAt.slice(0, 10)}` : ""}.
+            <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-danger">
+              Atención anulada{atencion.anuladaAt ? ` el ${fechaLocal(atencion.anuladaAt)}` : ""}.
               {atencion.motivoAnulacion ? ` Motivo: ${atencion.motivoAnulacion}` : ""}
             </p>
           )}
         </div>
 
         <Tabs
-          label="Secciones de la atención"
-          items={[
-            { to: base, label: "Ficha", end: true, icon: <Stethoscope aria-hidden className="h-4 w-4" /> },
-            { to: `${base}/odontograma`, label: "Odontograma", icon: <ClipboardList aria-hidden className="h-4 w-4" /> },
-            { to: `${base}/documentos`, label: "Documentos", icon: <FileText aria-hidden className="h-4 w-4" /> },
-            { to: `${base}/adjuntos`, label: "Adjuntos", icon: <Paperclip aria-hidden className="h-4 w-4" /> },
-          ]}
+          label="Pasos de la atención"
+          items={PASOS.map((p, i) => ({
+            to: p.ruta ? `${base}/${p.ruta}` : base,
+            end: p.ruta === "",
+            label: p.etiqueta,
+            icon:
+              p.paso === "consulta" && consultaOk ? (
+                <CheckCircle2 aria-label="Completa" className="h-4 w-4 text-ok" />
+              ) : (
+                <span
+                  aria-hidden
+                  className="flex h-5 w-5 items-center justify-center rounded-full border border-current text-[11px] font-semibold"
+                >
+                  {i + 1}
+                </span>
+              ),
+          }))}
         />
 
         <Outlet />
+
+        {(enCurso || siguiente) && (
+          <StickyActions>
+            {siguiente && (
+              <Link
+                to={`${base}/${siguiente.ruta}`}
+                className={estiloBoton({ variant: "secondary", className: enCurso ? "" : "ml-auto" })}
+              >
+                Siguiente: {siguiente.etiqueta}
+                <ArrowRight aria-hidden className="h-4 w-4" />
+              </Link>
+            )}
+            {enCurso && (
+              <Button onClick={() => setAccion("finalizar")}>
+                <Check aria-hidden className="h-4 w-4" />
+                Terminar atención
+              </Button>
+            )}
+          </StickyActions>
+        )}
       </div>
 
       <ConfirmarDialog
         open={accion === "finalizar"}
-        title="¿Finalizar esta atención?"
+        title="¿Terminar la atención?"
         description={
-          <div className="space-y-2">
+          <div className="space-y-3">
             <p>
-              Finalizar cierra la atención como registro clínico: quedan bloqueados la Ficha, el odontograma, los
-              documentos y los adjuntos hasta que alguien del centro la reabra.
+              La atención queda <strong>cerrada</strong> como registro clínico: la consulta, el odontograma, los
+              documentos y los adjuntos pasan a solo lectura. Los documentos ya generados se mantienen.
             </p>
             <ul className="space-y-1">
-              {checklist(atencion).map((item) => (
-                <li key={item.texto} className={item.ok ? "text-ok" : "text-warn"}>
-                  {item.ok ? "✓" : "•"} {item.texto}
+              {checklistCierre(atencion).map((item) => (
+                <li key={item.texto} className={cn("flex items-start gap-2", item.ok ? "text-ok" : "text-warn")}>
+                  {item.ok ? (
+                    <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+                  ) : (
+                    <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+                  )}
+                  <span>
+                    {item.texto}
+                    {item.ok ? "" : " — falta"}
+                  </span>
                 </li>
               ))}
             </ul>
-            <p>Podrás reabrirla si necesitas corregir algo.</p>
+            <p>Puedes reabrirla después si necesitas corregir algo.</p>
           </div>
         }
-        confirmLabel="Sí, finalizar"
+        confirmLabel="Sí, terminar"
         loading={procesando}
         onCancel={cerrarDialogo}
         onConfirm={ejecutar}
       />
       <ConfirmarDialog
         open={accion === "reabrir"}
-        title="¿Reabrir para editar?"
-        description="La atención vuelve a ser un borrador editable. Queda registrado quién la reabrió y cuándo."
+        title="¿Reabrir para corregir?"
+        description="La atención vuelve a estar en curso y se puede editar. Queda registrado quién la reabrió y cuándo."
         confirmLabel="Reabrir"
         loading={procesando}
         onCancel={cerrarDialogo}
@@ -309,12 +414,7 @@ export function AtencionLayout() {
             <Button variant="secondary" onClick={cerrarDialogo} disabled={procesando}>
               Cancelar
             </Button>
-            <Button
-              variant="danger"
-              loading={procesando}
-              disabled={motivoAnulacion.trim().length < 5}
-              onClick={ejecutar}
-            >
+            <Button variant="danger" loading={procesando} disabled={motivoAnulacion.trim().length < 5} onClick={ejecutar}>
               Anular atención
             </Button>
           </>

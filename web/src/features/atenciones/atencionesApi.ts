@@ -44,11 +44,14 @@ export async function crearAtencion(
   return ref.id;
 }
 
+/** Lo que edita la pestaña Consulta: todo menos CPO e higiene, que los calcula el odontograma. */
+export type DatosConsulta = Omit<AtencionInput, "cpo" | "indicadores">;
+
 /**
- * Guarda los datos de una atención en borrador. Guardar ya no cambia el estado:
- * finalizar, reabrir, eliminar y anular son acciones aparte (barra de estado).
+ * Guarda la consulta de una atención en borrador. No toca `cpo` ni `indicadores`: los escribe
+ * el odontograma (`actualizarCpoEHigiene`) y aquí se pisarían. Tampoco cambia el estado.
  */
-export async function actualizarAtencion(patientId: string, visitId: string, datos: AtencionInput): Promise<void> {
+export async function actualizarAtencion(patientId: string, visitId: string, datos: DatosConsulta): Promise<void> {
   const cambios: Partial<Atencion> = {
     fecha: datos.fecha,
     motivo: datos.motivo,
@@ -57,8 +60,6 @@ export async function actualizarAtencion(patientId: string, visitId: string, dat
     signosVitales: datos.signosVitales,
     examenEstomatognatico: datos.examenEstomatognatico,
     diagnosticos: datos.diagnosticos,
-    indicadores: datos.indicadores,
-    cpo: conCpoTotal(datos),
     notas: datos.notas,
     updatedAt: new Date().toISOString(),
   };
