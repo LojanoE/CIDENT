@@ -58,7 +58,7 @@ function SelectorPiezas({
                 onClick={() => alternar(fdi)}
                 className={cn(
                   "rounded border py-1 font-mono text-xs",
-                  activa ? "border-accent bg-accent text-white" : "border-line bg-surface text-ink-soft",
+                  activa ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface text-ink-soft",
                 )}
               >
                 {fdi}

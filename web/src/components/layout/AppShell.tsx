@@ -1,11 +1,14 @@
-import { LogOut, WifiOff } from "lucide-react";
-import { useState } from "react";
+import { LogOut, Monitor, Moon, Search, Sun, WifiOff } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { useAuth } from "../../app/AuthProvider";
 import { usePrecargaAgenda } from "../../features/agenda/useAgenda";
 import { useCentroActual } from "../../features/centros/centrosApi";
+import { usePacientesDelCentro } from "../../features/pacientes/usePacientesDelCentro";
 import { useEnLinea } from "../../lib/useEnLinea";
+import { ETIQUETA_TEMA, useTema } from "../../lib/useTema";
 import { AvisoActualizacion } from "./AvisoActualizacion";
+import { BuscadorGlobal } from "./BuscadorGlobal";
 import { MobileTabBar } from "./MobileTabBar";
 import { etiquetaRol } from "./navegacion";
 import { SidebarNav } from "./SidebarNav";
@@ -35,6 +38,28 @@ export function AppShell() {
   const [colapsado, setColapsado] = useState(leerColapsado);
   const enLinea = useEnLinea();
   usePrecargaAgenda(sesion?.centroId);
+  const { tema, ciclar: ciclarTema } = useTema();
+  const IconoTema = tema === "oscuro" ? Moon : tema === "claro" ? Sun : Monitor;
+
+  // Búsqueda global: Ctrl/Cmd+K en cualquier pantalla. La lista de pacientes se escucha desde la primera apertura.
+  const [buscando, setBuscando] = useState(false);
+  const [buscadorUsado, setBuscadorUsado] = useState(false);
+  const pacientes = usePacientesDelCentro(sesion?.centroId, buscadorUsado);
+  const abrirBuscador = () => {
+    setBuscadorUsado(true);
+    setBuscando(true);
+  };
+  useEffect(() => {
+    const alTeclear = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setBuscadorUsado(true);
+        setBuscando((abierto) => !abierto);
+      }
+    };
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, []);
 
   function alternar() {
     setColapsado((prev) => {
@@ -58,6 +83,7 @@ export function AppShell() {
         logoUrl={logoUrl}
         colapsado={colapsado}
         onAlternar={alternar}
+        onBuscar={abrirBuscador}
         onLogout={() => void logout()}
       />
 
@@ -72,14 +98,32 @@ export function AppShell() {
               <p className="truncate text-xs text-ink-soft">{etiquetaRol(sesion?.rol)}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => void logout()}
-            aria-label="Cerrar sesión"
-            className="-mr-2 flex min-h-touch min-w-touch items-center justify-center rounded-md text-ink-soft hover:text-ink"
-          >
-            <LogOut aria-hidden className="h-5 w-5" />
-          </button>
+          <div className="-mr-2 flex items-center">
+            <button
+              type="button"
+              onClick={abrirBuscador}
+              aria-label="Buscar"
+              className="flex min-h-touch min-w-touch items-center justify-center rounded-full text-ink-soft hover:text-ink"
+            >
+              <Search aria-hidden className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={ciclarTema}
+              aria-label={ETIQUETA_TEMA[tema]}
+              className="flex min-h-touch min-w-touch items-center justify-center rounded-full text-ink-soft hover:text-ink"
+            >
+              <IconoTema aria-hidden className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => void logout()}
+              aria-label="Cerrar sesión"
+              className="flex min-h-touch min-w-touch items-center justify-center rounded-full text-ink-soft hover:text-ink"
+            >
+              <LogOut aria-hidden className="h-5 w-5" />
+            </button>
+          </div>
         </header>
 
         <AvisoActualizacion />
@@ -103,6 +147,7 @@ export function AppShell() {
       </div>
 
       <MobileTabBar rol={sesion?.rol} />
+      <BuscadorGlobal open={buscando} onClose={() => setBuscando(false)} pacientes={pacientes} rol={sesion?.rol} />
     </div>
   );
 }

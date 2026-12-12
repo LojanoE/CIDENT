@@ -10,6 +10,16 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <title>Luna-Dental</title>
+    <script>
+      // Aplica el tema antes de pintar para evitar el parpadeo claro→oscuro (ver src/lib/useTema.ts).
+      try {
+        var t = localStorage.getItem("cident.tema");
+        if (t === "oscuro" || (t !== "claro" && matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.classList.add("dark");
+          document.querySelector('meta[name="theme-color"]').setAttribute("content", "#0D1716");
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

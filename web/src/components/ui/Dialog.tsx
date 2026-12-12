@@ -24,7 +24,7 @@ export function Dialog({ open, onClose, title, description, className, children,
 
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-end justify-center p-4 md:items-center">
-      <div aria-hidden className="absolute inset-0 bg-ink/40" onClick={onClose} />
+      <div aria-hidden className="absolute inset-0 bg-scrim/40" onClick={onClose} />
       <div
         ref={panel}
         role="alertdialog"

@@ -34,6 +34,37 @@
     --input: 157.5 3.4% 54.5%; /* #878F8C — borde de campos, 3,3:1 (WCAG 1.4.11) */
     --ring: 178 54% 24%;
     --radius: 0.75rem;
+    --accent-hover: 176 62% 14%; /* hover del botón primario */
+    --scrim: 172 40% 9%; /* fondo atenuado tras diálogos y hojas */
+    --sombra: 169 20% 11%; /* color de las sombras */
+    color-scheme: light;
+  }
+
+  /*
+   * Modo oscuro: redefine los mismos tokens (los componentes no cambian). Se activa con la
+   * clase `dark` en <html> (ver lib/useTema.ts y el script de index.html). Contrastes
+   * medidos: texto ≥ 4,5:1 sobre --bg/--surface y --input ≥ 3:1 sobre --surface.
+   * --accent-strong/--accent-deep se mantienen: el degradado de marca no cambia. La paleta
+   * clínica del odontograma (packages/shared) tampoco.
+   */
+  .dark {
+    --bg: 175 25% 7%;
+    --surface: 175 20% 10.5%;
+    --ink: 170 15% 93%;
+    --ink-soft: 170 8% 66%;
+    --accent: 174 50% 55%;
+    --accent-ink: 175 40% 8%;
+    --accent-wash: 176 30% 16%;
+    --accent-hover: 174 50% 62%;
+    --danger: 7 70% 68%;
+    --warn: 38 80% 62%;
+    --ok: 143 45% 58%;
+    --line: 172 15% 20%;
+    --input: 170 8% 46%;
+    --ring: 174 50% 55%;
+    --scrim: 175 40% 2%;
+    --sombra: 0 0% 0%;
+    color-scheme: dark;
   }
 
   * {

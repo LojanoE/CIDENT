@@ -6,7 +6,7 @@ export type VarianteBoton = "primary" | "secondary" | "ghost" | "danger";
 export type TamanoBoton = "lg" | "md" | "sm";
 
 const variantes: Record<VarianteBoton, string> = {
-  primary: "bg-accent text-accent-ink shadow-card hover:bg-accent-deep hover:shadow-suave",
+  primary: "bg-accent text-accent-ink shadow-card hover:bg-accent-hover hover:shadow-suave",
   secondary: "border border-input bg-surface text-ink hover:bg-accent-wash",
   ghost: "text-ink hover:bg-accent-wash",
   danger: "bg-danger text-accent-ink hover:bg-danger/90",

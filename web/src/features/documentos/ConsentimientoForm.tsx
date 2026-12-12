@@ -126,7 +126,7 @@ export function ConsentimientoForm({ patientId, visitId }: { patientId: string; 
         role="dialog"
         aria-modal="true"
         aria-label="Firma del consentimiento"
-        className="fixed inset-0 z-50 overflow-y-auto bg-white p-4"
+        className="fixed inset-0 z-50 overflow-y-auto bg-surface p-4"
       >
         {dialogo}
         <div className="mx-auto max-w-2xl space-y-4">

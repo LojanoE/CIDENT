@@ -30,7 +30,7 @@ export function LoginPage() {
 
   return (
     <main className="min-h-screen bg-bg md:grid md:grid-cols-[1.1fr_1fr]">
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-marca p-12 text-accent-ink md:flex">
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-marca p-12 text-white md:flex">
         <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-white/10 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-accent-strong/40 blur-3xl" />
 
@@ -43,7 +43,7 @@ export function LoginPage() {
 
         <div className="relative max-w-lg">
           <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
-            <span className="rounded-full bg-white px-2 py-0.5 text-accent">Nuevo</span>
+            <span className="rounded-full bg-white px-2 py-0.5 text-accent-deep">Nuevo</span>
             Confirmación de citas por el paciente
           </span>
           <h2 className="mt-5 text-4xl font-medium">

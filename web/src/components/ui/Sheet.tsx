@@ -28,7 +28,7 @@ export function Sheet({ open, onClose, title, description, footer, className, ch
 
   return createPortal(
     <div className="fixed inset-0 z-50">
-      <div aria-hidden className="absolute inset-0 bg-ink/40" onClick={onClose} />
+      <div aria-hidden className="absolute inset-0 bg-scrim/40" onClick={onClose} />
       <div
         ref={panel}
         role="dialog"

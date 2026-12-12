@@ -13,8 +13,10 @@ export default {
           ink: "hsl(var(--accent-ink))",
           wash: "hsl(var(--accent-wash))",
           strong: "hsl(var(--accent-strong))",
+          hover: "hsl(var(--accent-hover))",
           deep: "hsl(var(--accent-deep))",
         },
+        scrim: "hsl(var(--scrim))",
         danger: "hsl(var(--danger))",
         warn: "hsl(var(--warn))",
         ok: "hsl(var(--ok))",
@@ -39,12 +41,13 @@ export default {
       },
       backgroundImage: {
         // Degradado de marca: solo para login, banda de KPIs y CTAs; nunca cerca del odontograma.
-        marca: "linear-gradient(100deg, hsl(var(--accent-deep)), hsl(var(--accent)) 55%, hsl(var(--accent-strong)))",
+        // Valores fijos (no el token --accent): el degradado se ve igual en claro y oscuro.
+        marca: "linear-gradient(100deg, hsl(176 62% 14%), hsl(178 54% 24%) 55%, hsl(177 80% 30%))",
       },
       boxShadow: {
-        suave: "0 10px 30px -12px hsl(169 40% 12% / 0.18), 0 2px 6px hsl(169 20% 11% / 0.05)",
-        card: "0 1px 2px hsl(169 20% 11% / 0.05), 0 1px 1px hsl(169 20% 11% / 0.03)",
-        sheet: "0 -8px 32px hsl(169 20% 11% / 0.14), 0 0 0 1px hsl(169 20% 11% / 0.04)",
+        suave: "0 10px 30px -12px hsl(var(--sombra) / 0.2), 0 2px 6px hsl(var(--sombra) / 0.06)",
+        card: "0 1px 2px hsl(var(--sombra) / 0.05), 0 1px 1px hsl(var(--sombra) / 0.03)",
+        sheet: "0 -8px 32px hsl(var(--sombra) / 0.14), 0 0 0 1px hsl(var(--sombra) / 0.04)",
       },
       spacing: {
         touch: "2.75rem", // 44 px: objetivo táctil mínimo

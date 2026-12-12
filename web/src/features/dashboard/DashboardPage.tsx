@@ -1,6 +1,6 @@
 import { ocupaFranja, rangoDelDia, type Cita, type EstadoCita } from "@cident/shared";
 import { collection, collectionGroup, getCountFromServer, getDocs, query, where } from "firebase/firestore";
-import { ArrowRight, UserPlus, Users } from "lucide-react";
+import { ArrowRight, CalendarPlus, ClipboardList, MessageCircle, Play, UserPlus, Users, Wallet, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../app/AuthProvider";
@@ -10,10 +10,12 @@ import { PageHeader } from "../../components/layout";
 import { cn } from "../../lib/cn";
 import { appointmentsCollection } from "../agenda/agendaApi";
 import { ETIQUETA_ESTADO } from "../agenda/estados";
+import { useRecordatoriosPendientes } from "../agenda/recordatorios";
 import { useCitasDelRango } from "../agenda/useAgenda";
 import { ETIQUETA_FORMA_PAGO, dinero } from "../pagos/pagosApi";
 import { GraficoIngresos } from "./GraficoIngresos";
 import { IndicadoresClinicos } from "./IndicadoresClinicos";
+import { proximaCita } from "./proximaCita";
 import { useResumenFinanciero } from "./useResumenFinanciero";
 import { useCentroActual } from "../centros/centrosApi";
 import { hoyLocal } from "../agenda/fechas";
@@ -82,6 +84,14 @@ export function DashboardPage() {
   const { inicio, fin } = rangoDelDia(diaHoy);
   const { citas, error: errorCitas } = useCitasDelRango(sesion?.centroId, inicio, fin);
   const citasHoy = (citas ?? []).filter((c) => ocupaFranja(c.estado));
+  const recordatoriosPendientes = useRecordatoriosPendientes(sesion?.centroId);
+  const siguiente = citas ? proximaCita(citasHoy, `${diaHoy}T${new Date().toTimeString().slice(0, 5)}`) : null;
+  const pendientes: Pendiente[] = [
+    { id: "rec", icon: MessageCircle, texto: "Recordatorios de mañana sin enviar", n: recordatoriosPendientes, to: "/agenda" },
+    { id: "bor", icon: ClipboardList, texto: "Atenciones en borrador", n: contadores?.borradores ?? 0, to: "/pacientes" },
+    { id: "cob", icon: Wallet, texto: "Por cobrar", n: resumen?.porCobrar ?? 0, valor: resumen ? dinero(resumen.porCobrar) : "", to: "/contabilidad" },
+  ].filter((p) => p.n > 0);
+  const listoAhora = !!citas && !!contadores && !!resumen;
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -101,6 +111,76 @@ export function DashboardPage() {
           </>
         }
       />
+
+      <section aria-label="Ahora" className="mb-4 grid gap-3 md:grid-cols-[1.4fr_1fr]">
+        <Card>
+          <CardBody>
+            <p className="text-13 font-semibold text-ink-soft">Siguiente cita</p>
+            {!citas ? (
+              <Skeleton className="mt-2 h-16" />
+            ) : siguiente ? (
+              <div className="mt-1 space-y-3">
+                <div className="min-w-0">
+                  <p className="truncate text-xl font-semibold">{siguiente.pacienteNombre}</p>
+                  <p className="text-sm text-ink-soft">
+                    <span className="font-mono">
+                      {siguiente.inicio.slice(11, 16)}–{siguiente.fin.slice(11, 16)}
+                    </span>
+                    {siguiente.motivo ? ` · ${siguiente.motivo}` : ""}
+                  </p>
+                </div>
+                {siguiente.patientId ? (
+                  <Link
+                    to={`/pacientes/${siguiente.patientId}/atenciones/nueva?citaId=${siguiente.appointmentId}`}
+                    className={estiloBoton({ className: "w-full md:w-auto" })}
+                  >
+                    <Play aria-hidden className="h-4 w-4" />
+                    Iniciar atención
+                  </Link>
+                ) : (
+                  <Link to="/agenda" className={estiloBoton({ variant: "secondary", className: "w-full md:w-auto" })}>
+                    Abrir en la agenda
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <div className="mt-1 space-y-3">
+                <p className="text-base font-medium">No quedan citas por atender hoy.</p>
+                <Link to="/agenda" className={estiloBoton({ variant: "secondary", className: "w-full md:w-auto" })}>
+                  <CalendarPlus aria-hidden className="h-4 w-4" />
+                  Nueva cita
+                </Link>
+              </div>
+            )}
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardBody className="space-y-1">
+            <p className="text-13 font-semibold text-ink-soft">Pendientes</p>
+            {!listoAhora && !error ? (
+              <Skeleton className="mt-2 h-16" />
+            ) : pendientes.length === 0 ? (
+              <p className="pt-1 text-sm text-ink-soft">Todo al día.</p>
+            ) : (
+              <ul>
+                {pendientes.map((p) => (
+                  <li key={p.id}>
+                    <Link
+                      to={p.to}
+                      className="-mx-2 flex min-h-touch items-center gap-3 rounded-lg px-2 text-sm hover:bg-accent-wash"
+                    >
+                      <p.icon aria-hidden className="h-4 w-4 shrink-0 text-accent" />
+                      <span className="min-w-0 flex-1 truncate">{p.texto}</span>
+                      <span className="shrink-0 font-mono font-semibold">{p.valor ?? p.n}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardBody>
+        </Card>
+      </section>
 
       {error && (
         <p role="alert" className="text-sm text-danger">
@@ -272,12 +352,22 @@ function tonoCita(estado: EstadoCita): "neutral" | "accent" | "ok" | "warn" | "d
   return "warn";
 }
 
+interface Pendiente {
+  id: string;
+  icon: LucideIcon;
+  texto: string;
+  n: number;
+  /** Texto a mostrar en lugar de `n` (p. ej. un monto). */
+  valor?: string;
+  to: string;
+}
+
 /** Cifra de la banda con degradado de marca (texto blanco sobre `bg-marca`, contraste > 7:1). */
 function CifraBanda({ etiqueta, valor, to }: { etiqueta: string; valor: number; to?: string }) {
   const contenido = (
     <>
       <dt className="text-13 font-medium text-white/85">{etiqueta}</dt>
-      <dd className="mt-1 font-mono text-3xl font-medium text-accent-ink md:text-4xl">{valor}</dd>
+      <dd className="mt-1 font-mono text-3xl font-medium text-white md:text-4xl">{valor}</dd>
     </>
   );
   const clases = "block bg-accent-deep/40 px-5 py-5";
