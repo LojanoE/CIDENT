@@ -8,6 +8,8 @@ interface SelectorProfesionalProps {
   onChange: (uid: string | null) => void;
   permiteTodos?: boolean;
   label?: string;
+  /** uid → color: se muestra un punto como leyenda de la agenda. */
+  colores?: Map<string, string>;
 }
 
 const chip =
@@ -20,6 +22,7 @@ export function SelectorProfesional({
   onChange,
   permiteTodos = false,
   label = "Profesional",
+  colores,
 }: SelectorProfesionalProps) {
   const estilo = (activo: boolean) =>
     cn(chip, activo ? "border-accent bg-accent-wash text-accent" : "border-line bg-surface text-ink hover:bg-accent-wash");
@@ -37,8 +40,11 @@ export function SelectorProfesional({
           type="button"
           aria-pressed={valor === p.uid}
           onClick={() => onChange(p.uid)}
-          className={estilo(valor === p.uid)}
+          className={cn(estilo(valor === p.uid), "inline-flex items-center gap-2")}
         >
+          {colores?.get(p.uid) && (
+            <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colores.get(p.uid) }} />
+          )}
           {p.nombreCompleto}
         </button>
       ))}

@@ -1,4 +1,13 @@
-import { fechaIsoSchema, ocupaFranja, rangoDeLaSemana, rangoDelDia, sumarDias, type Cita } from "@cident/shared";
+import {
+  diaDe,
+  diasDeLaSemana,
+  fechaIsoSchema,
+  ocupaFranja,
+  rangoDeLaSemana,
+  rangoDelDia,
+  sumarDias,
+  type Cita,
+} from "@cident/shared";
 import { CalendarPlus, ChevronLeft, ChevronRight, MessageCircle } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -11,13 +20,35 @@ import { useEsEscritorio } from "../../lib/useMediaQuery";
 import { CitaSheet, type CitaInicial } from "./CitaSheet";
 import { RecordatoriosPanel } from "./RecordatoriosPanel";
 import { useRecordatoriosPendientes } from "./recordatorios";
+import { TiraSemana } from "./TiraSemana";
 import { SelectorProfesional } from "./SelectorProfesional";
 import { ListaDia, VistaDia } from "./VistaDia";
 import { VistaSemana } from "./VistaSemana";
-import { etiquetaDiaLarga, hoyLocal } from "./fechas";
+import { mapaColores } from "./coloresProfesional";
+import { etiquetaDiaCorta, etiquetaDiaLarga, hoyLocal } from "./fechas";
 import { useCitasDelRango, useProfesionalesDelCentro } from "./useAgenda";
 
-type Vista = "dia" | "semana";
+type Vista = "dia" | "semana" | "3dias";
+
+const CLAVE_VISTA = "cident.agenda.vista";
+const ETIQUETA_VISTA: Record<Vista, string> = { dia: "Día", semana: "Semana", "3dias": "3 días" };
+
+function leerVista(): Vista {
+  try {
+    const v = window.localStorage.getItem(CLAVE_VISTA);
+    return v === "semana" || v === "3dias" ? v : "dia";
+  } catch {
+    return "dia";
+  }
+}
+
+function guardarVista(v: Vista) {
+  try {
+    window.localStorage.setItem(CLAVE_VISTA, v);
+  } catch {
+    // Sin almacenamiento: la preferencia solo dura la sesión.
+  }
+}
 
 interface EstadoSheet {
   cita: Cita | null;
@@ -30,39 +61,45 @@ export function AgendaPage() {
   const enLinea = useEnLinea();
   const hoy = useMemo(hoyLocal, []);
 
-  const [vistaElegida, setVistaElegida] = useState<Vista>("dia");
+  const [vistaElegida, setVistaElegida] = useState<Vista>(leerVista);
   const [dia, setDia] = useState(hoy);
   const [profesionalElegido, setProfesionalElegido] = useState<string | null>(null);
   const [sheet, setSheet] = useState<EstadoSheet | null>(null);
   const [recordatorios, setRecordatorios] = useState(false);
   const pendientesManana = useRecordatoriosPendientes(sesion?.centroId);
 
-  // La semana existe solo en escritorio; en móvil todo es el día.
-  const vista: Vista = esEscritorio ? vistaElegida : "dia";
+  // Escritorio: Día | Semana. Móvil: Día | 3 días (la semana entera se ve en la tira).
+  const vista: Vista = esEscritorio ? (vistaElegida === "3dias" ? "semana" : vistaElegida) : vistaElegida === "semana" ? "3dias" : vistaElegida;
+  const cambiarVista = (v: Vista) => {
+    setVistaElegida(v);
+    guardarVista(v);
+  };
+  const opcionesVista: Vista[] = esEscritorio ? ["dia", "semana"] : ["dia", "3dias"];
 
   const { profesionales, error: errorProfesionales } = useProfesionalesDelCentro(sesion?.centroId);
-  const rango = vista === "dia" ? rangoDelDia(dia) : rangoDeLaSemana(dia);
+  // En móvil la vista Día también trae la semana, para los puntos de la tira.
+  const rango =
+    vista === "3dias"
+      ? { inicio: `${dia}T00:00`, fin: `${sumarDias(dia, 3)}T00:00` }
+      : vista === "dia" && esEscritorio
+        ? rangoDelDia(dia)
+        : rangoDeLaSemana(dia);
+  const diasVista = vista === "semana" ? diasDeLaSemana(dia) : vista === "3dias" ? [dia, sumarDias(dia, 1), sumarDias(dia, 2)] : [dia];
   const { citas, error: errorCitas } = useCitasDelRango(sesion?.centroId, rango.inicio, rango.fin);
-
-  // La semana muestra un solo profesional: si no hay ninguno elegido, el propio o el primero.
-  const profesionalSemana =
-    profesionalElegido ??
-    profesionales?.find((p) => p.uid === sesion?.uid)?.uid ??
-    profesionales?.[0]?.uid ??
-    null;
 
   const visibles = useMemo(() => {
     if (!citas) return null;
-    const filtro = vista === "semana" ? profesionalSemana : profesionalElegido;
-    return filtro ? citas.filter((c) => c.profesionalUid === filtro) : citas;
-  }, [citas, vista, profesionalSemana, profesionalElegido]);
+    return profesionalElegido ? citas.filter((c) => c.profesionalUid === profesionalElegido) : citas;
+  }, [citas, profesionalElegido]);
+  const citasDelDia = useMemo(() => (visibles ?? []).filter((c) => diaDe(c.inicio) === dia), [visibles, dia]);
+  const colores = useMemo(() => mapaColores(profesionales), [profesionales]);
 
   const columnas = useMemo(() => {
     if (!profesionales) return [];
     return profesionalElegido ? profesionales.filter((p) => p.uid === profesionalElegido) : profesionales;
   }, [profesionales, profesionalElegido]);
 
-  const paso = vista === "dia" ? 1 : 7;
+  const paso = vista === "dia" ? 1 : vista === "3dias" ? 3 : 7;
   const irA = (nuevo: string) => {
     if (fechaIsoSchema.safeParse(nuevo).success) setDia(nuevo);
   };
@@ -73,13 +110,13 @@ export function AgendaPage() {
       inicial: {
         fecha: inicial?.fecha ?? dia,
         hora: inicial?.hora,
-        profesionalUid: inicial?.profesionalUid ?? (vista === "semana" ? (profesionalSemana ?? undefined) : (profesionalElegido ?? undefined)),
+        profesionalUid: inicial?.profesionalUid ?? profesionalElegido ?? undefined,
       },
     });
 
   const cargando = !profesionales || !visibles;
   const error = errorProfesionales ?? errorCitas;
-  const activas = visibles?.filter((c) => ocupaFranja(c.estado)).length ?? 0;
+  const activas = visibles?.filter((c) => ocupaFranja(c.estado) && diasVista.includes(diaDe(c.inicio))).length ?? 0;
 
   return (
     <div className="space-y-4">
@@ -106,7 +143,7 @@ export function AgendaPage() {
           <Button
             variant="secondary"
             size="sm"
-            aria-label={vista === "dia" ? "Día anterior" : "Semana anterior"}
+            aria-label={vista === "dia" ? "Día anterior" : vista === "3dias" ? "Días anteriores" : "Semana anterior"}
             onClick={() => irA(sumarDias(dia, -paso))}
           >
             <ChevronLeft aria-hidden className="h-4 w-4" />
@@ -121,7 +158,7 @@ export function AgendaPage() {
           <Button
             variant="secondary"
             size="sm"
-            aria-label={vista === "dia" ? "Día siguiente" : "Semana siguiente"}
+            aria-label={vista === "dia" ? "Día siguiente" : vista === "3dias" ? "Días siguientes" : "Semana siguiente"}
             onClick={() => irA(sumarDias(dia, paso))}
           >
             <ChevronRight aria-hidden className="h-4 w-4" />
@@ -131,32 +168,31 @@ export function AgendaPage() {
           </Button>
         </div>
 
-        {esEscritorio && (
-          <div role="group" aria-label="Vista de la agenda" className="flex overflow-hidden rounded-md border border-line">
-            {(["dia", "semana"] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={vistaElegida === v}
-                onClick={() => setVistaElegida(v)}
-                className={cn(
-                  "min-h-9 px-3 text-13 font-medium transition-colors",
-                  vistaElegida === v ? "bg-accent-wash text-accent" : "bg-surface text-ink hover:bg-accent-wash",
-                )}
-              >
-                {v === "dia" ? "Día" : "Semana"}
-              </button>
-            ))}
-          </div>
-        )}
+        <div role="group" aria-label="Vista de la agenda" className="flex gap-1 rounded-full border border-line bg-surface p-0.5">
+          {opcionesVista.map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={vista === v}
+              onClick={() => cambiarVista(v)}
+              className={cn(
+                "min-h-9 rounded-full px-4 text-13 font-semibold transition-colors",
+                vista === v ? "bg-accent-wash text-accent" : "text-ink-soft hover:bg-accent-wash/60 hover:text-ink",
+              )}
+            >
+              {ETIQUETA_VISTA[v]}
+            </button>
+          ))}
+        </div>
       </div>
 
       {profesionales && profesionales.length > 1 && (
         <SelectorProfesional
           profesionales={profesionales}
-          valor={vista === "semana" ? profesionalSemana : profesionalElegido}
+          valor={profesionalElegido}
           onChange={setProfesionalElegido}
-          permiteTodos={vista === "dia"}
+          permiteTodos
+          colores={colores}
         />
       )}
 
@@ -164,7 +200,9 @@ export function AgendaPage() {
         {vista === "dia" ? (
           <span className="first-letter:uppercase">{etiquetaDiaLarga(dia)}</span>
         ) : (
-          <>Semana del {etiquetaDiaLarga(rango.inicio.slice(0, 10))}</>
+          <span className="first-letter:uppercase">
+            {etiquetaDiaCorta(diasVista[0]!)} – {etiquetaDiaCorta(diasVista[diasVista.length - 1]!)}
+          </span>
         )}
         {!cargando && <> · {activas === 1 ? "1 cita" : `${activas} citas`}</>}
       </p>
@@ -196,34 +234,41 @@ export function AgendaPage() {
             description="Pide a un administrador del centro que active al menos un usuario."
           />
         )
-      ) : vista === "semana" ? (
+      ) : vista !== "dia" ? (
         <VistaSemana
-          dia={dia}
+          dias={diasVista}
           hoy={hoy}
           citas={visibles}
-          onNueva={(d) => abrirNueva({ fecha: d })}
+          colores={colores}
+          mostrarProfesional={profesionalElegido === null && profesionales.length > 1}
+          compacta={vista === "3dias"}
+          onNueva={(d, hora) => abrirNueva({ fecha: d, hora })}
           onAbrir={(cita) => setSheet({ cita })}
           onIrADia={(d) => {
             setDia(d);
-            setVistaElegida("dia");
+            cambiarVista("dia");
           }}
         />
       ) : esEscritorio ? (
         <VistaDia
           dia={dia}
-          citas={visibles}
+          citas={citasDelDia}
           profesionales={columnas}
+          colores={colores}
           onNueva={(hora, profesionalUid) => abrirNueva({ hora, profesionalUid })}
           onAbrir={(cita) => setSheet({ cita })}
         />
       ) : (
-        <ListaDia
-          dia={dia}
-          citas={visibles}
-          mostrarProfesional={profesionalElegido === null}
-          onNueva={() => abrirNueva()}
-          onAbrir={(cita) => setSheet({ cita })}
-        />
+        <>
+          <TiraSemana dia={dia} hoy={hoy} citas={visibles} onElegir={irA} onSemana={(delta) => irA(sumarDias(dia, 7 * delta))} />
+          <ListaDia
+            dia={dia}
+            citas={citasDelDia}
+            mostrarProfesional={profesionalElegido === null}
+            onNueva={() => abrirNueva()}
+            onAbrir={(cita) => setSheet({ cita })}
+          />
+        </>
       )}
 
       <RecordatoriosPanel open={recordatorios} onClose={() => setRecordatorios(false)} />

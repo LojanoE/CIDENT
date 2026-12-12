@@ -1,94 +1,24 @@
-import {
-  HORARIO_POR_DEFECTO,
-  esDiaHabil,
-  horaDe,
-  ocupaFranja,
-  type Cita,
-  type HorarioAtencion,
-  type Usuario,
-} from "@cident/shared";
-import { MessageCircleCheck } from "lucide-react";
+import { HORARIO_POR_DEFECTO, esDiaHabil, ocupaFranja, type Cita, type HorarioAtencion, type Usuario } from "@cident/shared";
 import { useMemo } from "react";
 import { EmptyState } from "../../components/ui";
 import { cn } from "../../lib/cn";
-import { ETIQUETA_ESTADO } from "./estados";
+import { BloqueCita } from "./BloqueCita";
+import { PX_POR_MIN, aHora, geometriaCita, limitesRejilla, repartirEnCarriles, type Posicionada } from "./rejilla";
 import { TarjetaCita } from "./TarjetaCita";
-
-const PX_POR_MIN = 1.2;
-const ALTO_MIN_CITA = 22;
-
-function aMinutos(hora: string): number {
-  const [h, m] = hora.split(":").map(Number);
-  return (h ?? 0) * 60 + (m ?? 0);
-}
-
-function aHora(minutos: number): string {
-  const h = Math.floor(minutos / 60);
-  const m = minutos % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-}
-
-interface Posicionada {
-  cita: Cita;
-  carril: number;
-  carriles: number;
-}
-
-/**
- * Reparte en carriles las citas de una columna que se pisan entre sí (el
- * solapamiento se advierte pero se permite), para que ninguna quede tapada.
- */
-function repartirEnCarriles(citas: Cita[]): Posicionada[] {
-  const ordenadas = [...citas].sort((a, b) => (a.inicio < b.inicio ? -1 : a.inicio > b.inicio ? 1 : 0));
-  const resultado: Posicionada[] = [];
-  let grupo: Posicionada[] = [];
-  let finGrupo = "";
-  let finPorCarril: string[] = [];
-
-  const cerrarGrupo = () => {
-    for (const p of grupo) p.carriles = finPorCarril.length;
-    resultado.push(...grupo);
-    grupo = [];
-    finPorCarril = [];
-    finGrupo = "";
-  };
-
-  for (const cita of ordenadas) {
-    if (grupo.length > 0 && cita.inicio >= finGrupo) cerrarGrupo();
-    let carril = finPorCarril.findIndex((fin) => fin <= cita.inicio);
-    if (carril === -1) carril = finPorCarril.length;
-    finPorCarril[carril] = cita.fin;
-    if (cita.fin > finGrupo) finGrupo = cita.fin;
-    grupo.push({ cita, carril, carriles: 1 });
-  }
-  cerrarGrupo();
-  return resultado;
-}
 
 interface VistaDiaProps {
   dia: string;
   citas: Cita[];
   profesionales: Usuario[];
   horario?: HorarioAtencion;
+  colores: Map<string, string>;
   onNueva: (hora: string, profesionalUid: string) => void;
   onAbrir: (cita: Cita) => void;
 }
 
 /** Cuadrícula de escritorio: una columna por profesional, eje horario a la izquierda. */
-export function VistaDia({ dia, citas, profesionales, horario = HORARIO_POR_DEFECTO, onNueva, onAbrir }: VistaDiaProps) {
-  const { desde, hasta } = useMemo(() => {
-    let desde = aMinutos(horario.horaApertura);
-    let hasta = aMinutos(horario.horaCierre);
-    // Una cita fuera de horario tiene que verse igual.
-    for (const c of citas) {
-      desde = Math.min(desde, aMinutos(horaDe(c.inicio)));
-      const fin = c.fin.slice(0, 10) === dia ? aMinutos(horaDe(c.fin)) : 24 * 60;
-      hasta = Math.max(hasta, fin);
-    }
-    desde = Math.floor(desde / 60) * 60;
-    hasta = Math.min(24 * 60, Math.ceil(hasta / 60) * 60);
-    return { desde, hasta };
-  }, [citas, dia, horario.horaApertura, horario.horaCierre]);
+export function VistaDia({ dia, citas, profesionales, horario = HORARIO_POR_DEFECTO, colores, onNueva, onAbrir }: VistaDiaProps) {
+  const { desde, hasta } = useMemo(() => limitesRejilla(citas, horario), [citas, horario]);
 
   const franjaMin = horario.franjaMin;
   const franjas = useMemo(() => {
@@ -127,7 +57,8 @@ export function VistaDia({ dia, citas, profesionales, horario = HORARIO_POR_DEFE
         >
           <div className="sticky left-0 z-10 border-b border-line bg-surface" />
           {profesionales.map((p) => (
-            <div key={p.uid} className="border-b border-l border-line px-3 py-2 text-sm font-medium">
+            <div key={p.uid} className="flex items-center gap-2 border-b border-l border-line px-3 py-2 text-sm font-medium">
+              <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: colores.get(p.uid) }} />
               {p.nombreCompleto}
             </div>
           ))}
@@ -160,43 +91,17 @@ export function VistaDia({ dia, citas, profesionales, horario = HORARIO_POR_DEFE
                   style={{ height: franjaMin * PX_POR_MIN }}
                 />
               ))}
-              {(porProfesional.get(p.uid) ?? []).map(({ cita, carril, carriles }) => {
-                const inicioMin = aMinutos(horaDe(cita.inicio));
-                const finMin = cita.fin.slice(0, 10) === dia ? aMinutos(horaDe(cita.fin)) : 24 * 60;
-                const top = (inicioMin - desde) * PX_POR_MIN;
-                const height = Math.max(ALTO_MIN_CITA, (finMin - inicioMin) * PX_POR_MIN);
-                return (
-                  <button
-                    key={cita.appointmentId}
-                    type="button"
-                    onClick={() => onAbrir(cita)}
-                    title={`${cita.pacienteNombre} · ${ETIQUETA_ESTADO[cita.estado]}`}
-                    className={cn(
-                      "absolute overflow-hidden rounded-md border p-1.5 text-left text-13 leading-tight transition-colors",
-                      cita.estado === "atendida" && "border-ok/40 bg-ok/10 text-ok",
-                      cita.estado === "confirmada" && "border-accent/40 bg-accent-wash text-accent",
-                      cita.estado === "pendiente" && "border-warn/40 bg-warn/10 text-warn",
-                    )}
-                    style={{
-                      top,
-                      height,
-                      left: `calc(${(carril / carriles) * 100}% + 2px)`,
-                      width: `calc(${100 / carriles}% - 4px)`,
-                    }}
-                  >
-                    <span className="block font-mono">
-                      {horaDe(cita.inicio)}–{horaDe(cita.fin)}
-                    </span>
-                    <span className="flex items-center gap-1 font-medium">
-                      <span className="truncate">{cita.pacienteNombre}</span>
-                      {cita.recordatorioEnviadoAt && (
-                        <MessageCircleCheck aria-label="Recordatorio enviado" className="h-3.5 w-3.5 shrink-0" />
-                      )}
-                    </span>
-                    {height > 48 && cita.motivo && <span className="block truncate opacity-80">{cita.motivo}</span>}
-                  </button>
-                );
-              })}
+              {(porProfesional.get(p.uid) ?? []).map(({ cita, carril, carriles }) => (
+                <BloqueCita
+                  key={cita.appointmentId}
+                  cita={cita}
+                  carril={carril}
+                  carriles={carriles}
+                  color={colores.get(p.uid)}
+                  onAbrir={onAbrir}
+                  {...geometriaCita(cita, desde)}
+                />
+              ))}
             </div>
           ))}
         </div>
