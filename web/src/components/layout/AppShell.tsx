@@ -62,7 +62,7 @@ export function AppShell() {
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-line bg-surface px-4 md:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-line bg-surface/90 px-4 backdrop-blur md:hidden">
           <div className="flex min-w-0 items-center gap-3">
             <img src={logoUrl} alt="Logo del centro" className="h-8 w-8 shrink-0 object-contain" />
             <div className="min-w-0">
@@ -87,7 +87,7 @@ export function AppShell() {
         {!enLinea && (
           <div
             role="status"
-            className="flex items-center justify-center gap-2 bg-amber-100 px-4 py-1.5 text-xs font-medium text-amber-900"
+            className="flex items-center justify-center gap-2 bg-warn/15 px-4 py-1.5 text-xs font-medium text-warn"
           >
             <WifiOff aria-hidden className="h-4 w-4" />
             Sin conexión — mostrando la agenda guardada
@@ -96,7 +96,7 @@ export function AppShell() {
 
         <main
           id="contenido"
-          className="flex-1 px-4 py-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:px-6 md:py-6 md:pb-6"
+          className="flex-1 px-4 py-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-6 md:py-6 md:pb-6"
         >
           <Outlet />
         </main>

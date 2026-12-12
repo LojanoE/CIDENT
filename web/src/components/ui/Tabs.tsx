@@ -13,8 +13,8 @@ export interface PestanaRuta {
 /** Pestañas con ruta propia: la URL es el estado, así que atrás/adelante y los enlaces funcionan. */
 export function Tabs({ items, label, className }: { items: PestanaRuta[]; label: string; className?: string }) {
   return (
-    <nav aria-label={label} className={cn("-mx-4 overflow-x-auto border-b border-line px-4 md:mx-0 md:px-0", className)}>
-      <ul className="flex min-w-max gap-1">
+    <nav aria-label={label} className={cn("-mx-4 overflow-x-auto px-4 py-1 md:mx-0 md:px-0", className)}>
+      <ul className="flex min-w-max gap-1.5">
         {items.map((item) => (
           <li key={item.to}>
             <NavLink
@@ -22,10 +22,8 @@ export function Tabs({ items, label, className }: { items: PestanaRuta[]; label:
               end={item.end}
               className={({ isActive }) =>
                 cn(
-                  "-mb-px flex min-h-touch items-center gap-2 border-b-2 px-3 text-sm font-medium transition-colors",
-                  isActive
-                    ? "border-accent text-accent"
-                    : "border-transparent text-ink-soft hover:border-line hover:text-ink",
+                  "flex min-h-touch items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors",
+                  isActive ? "bg-accent-wash text-accent" : "text-ink-soft hover:bg-accent-wash/60 hover:text-ink",
                 )
               }
             >

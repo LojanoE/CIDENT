@@ -12,6 +12,8 @@ export default {
           DEFAULT: "hsl(var(--accent))",
           ink: "hsl(var(--accent-ink))",
           wash: "hsl(var(--accent-wash))",
+          strong: "hsl(var(--accent-strong))",
+          deep: "hsl(var(--accent-deep))",
         },
         danger: "hsl(var(--danger))",
         warn: "hsl(var(--warn))",
@@ -21,7 +23,7 @@ export default {
         ring: "hsl(var(--ring))",
       },
       fontFamily: {
-        sans: ['"IBM Plex Sans"', "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        sans: ['"Plus Jakarta Sans"', "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
         mono: ['"IBM Plex Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
       fontSize: {
@@ -32,8 +34,15 @@ export default {
         lg: ["1.125rem", { lineHeight: "1.625rem" }], // 18
         xl: ["1.375rem", { lineHeight: "1.75rem" }], // 22
         "2xl": ["1.75rem", { lineHeight: "2.125rem" }], // 28
+        "3xl": ["2.25rem", { lineHeight: "2.5rem", letterSpacing: "-0.02em" }], // 36
+        "4xl": ["3rem", { lineHeight: "3.25rem", letterSpacing: "-0.025em" }], // 48
+      },
+      backgroundImage: {
+        // Degradado de marca: solo para login, banda de KPIs y CTAs; nunca cerca del odontograma.
+        marca: "linear-gradient(100deg, hsl(var(--accent-deep)), hsl(var(--accent)) 55%, hsl(var(--accent-strong)))",
       },
       boxShadow: {
+        suave: "0 10px 30px -12px hsl(169 40% 12% / 0.18), 0 2px 6px hsl(169 20% 11% / 0.05)",
         card: "0 1px 2px hsl(169 20% 11% / 0.05), 0 1px 1px hsl(169 20% 11% / 0.03)",
         sheet: "0 -8px 32px hsl(169 20% 11% / 0.14), 0 0 0 1px hsl(169 20% 11% / 0.04)",
       },

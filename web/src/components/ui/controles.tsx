@@ -5,7 +5,7 @@ import { useAtributosCampo } from "./Field";
 
 // 16 px en móvil: por debajo, iOS hace zoom automático al enfocar el campo.
 const base =
-  "block w-full min-h-touch rounded-md border border-input bg-surface px-3 text-base text-ink " +
+  "block w-full min-h-touch rounded-lg border border-input bg-surface px-3.5 text-base text-ink transition-shadow " +
   "placeholder:text-ink-soft md:min-h-10 md:text-sm " +
   "aria-[invalid=true]:border-danger aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-danger " +
   "disabled:cursor-not-allowed disabled:bg-bg disabled:text-ink-soft";

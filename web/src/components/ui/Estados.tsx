@@ -27,7 +27,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
+        "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold",
         tonos[tone],
         className,
       )}
@@ -66,7 +66,9 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("flex flex-col items-center gap-2 px-4 py-10 text-center", className)}>
-      {icon && <div className="text-ink-soft">{icon}</div>}
+      {icon && (
+        <div className="mb-1 flex h-14 w-14 items-center justify-center rounded-full bg-accent-wash text-accent">{icon}</div>
+      )}
       <p className="text-base font-medium">{title}</p>
       {description && <p className="max-w-sm text-sm text-ink-soft">{description}</p>}
       {action && <div className="mt-2">{action}</div>}

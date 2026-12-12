@@ -26,7 +26,9 @@ export function SidebarNav({ rol, nombreCentro, logoUrl, colapsado, onAlternar, 
       )}
     >
       <div className={cn("flex min-h-16 items-center gap-3 border-b border-line px-3", colapsado && "justify-center")}>
-        <img src={logoUrl} alt="Logo del centro" className="h-8 w-8 shrink-0 object-contain" />
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-wash">
+          <img src={logoUrl} alt="Logo del centro" className="h-7 w-7 object-contain" />
+        </span>
         {!colapsado && (
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold leading-tight" title={nombreCentro ?? undefined}>
@@ -47,7 +49,7 @@ export function SidebarNav({ rol, nombreCentro, logoUrl, colapsado, onAlternar, 
                 title={colapsado ? label : undefined}
                 className={({ isActive }) =>
                   cn(
-                    "flex min-h-touch items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors",
+                    "flex min-h-touch items-center gap-3 rounded-full px-4 text-sm font-semibold transition-colors",
                     colapsado && "justify-center px-0",
                     isActive ? "bg-accent-wash text-accent" : "text-ink-soft hover:bg-bg hover:text-ink",
                   )

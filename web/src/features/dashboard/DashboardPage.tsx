@@ -86,8 +86,8 @@ export function DashboardPage() {
   return (
     <div className="mx-auto max-w-4xl">
       <PageHeader
-        title="Inicio"
-        description={nombreCentro ? `Resumen de ${nombreCentro}` : "Resumen del centro"}
+        title={saludo()}
+        description={nombreCentro ? `Así va ${nombreCentro} hoy` : "Resumen del centro"}
         actions={
           <>
             <Link to="/pacientes" className={estiloBoton({ variant: "secondary" })}>
@@ -118,16 +118,12 @@ export function DashboardPage() {
       )}
 
       {contadores && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <TarjetaContador etiqueta="Citas de hoy" valor={contadores.citasHoy} to="/agenda" />
-          <TarjetaContador etiqueta="Pacientes" valor={contadores.pacientes} to="/pacientes" />
-          <TarjetaContador etiqueta="Atenciones totales" valor={contadores.atenciones} />
-          <TarjetaContador
-            etiqueta="Borradores pendientes"
-            valor={contadores.borradores}
-            resaltar={contadores.borradores > 0}
-          />
-        </div>
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-white/15 bg-marca shadow-suave lg:grid-cols-4">
+          <CifraBanda etiqueta="Citas de hoy" valor={contadores.citasHoy} to="/agenda" />
+          <CifraBanda etiqueta="Pacientes" valor={contadores.pacientes} to="/pacientes" />
+          <CifraBanda etiqueta="Atenciones totales" valor={contadores.atenciones} />
+          <CifraBanda etiqueta="Borradores pendientes" valor={contadores.borradores} />
+        </dl>
       )}
 
       <section aria-label="Finanzas del mes" className="mt-6 space-y-3">
@@ -198,7 +194,7 @@ export function DashboardPage() {
           ) : citasHoy.length === 0 ? (
             <EmptyState title="Sin citas hoy" description="Las citas agendadas para hoy aparecerán aquí." />
           ) : (
-            <ul className="divide-y divide-line rounded-md border border-line bg-surface">
+            <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface shadow-card">
               {citasHoy.map((c) => (
                 <li key={c.appointmentId} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                   <div className="min-w-0">
@@ -221,7 +217,7 @@ export function DashboardPage() {
           ) : resumen.ultimosCobros.length === 0 ? (
             <EmptyState title="Sin cobros este mes" description="Los pagos registrados aparecerán aquí." />
           ) : (
-            <ul className="divide-y divide-line rounded-md border border-line bg-surface">
+            <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface shadow-card">
               {resumen.ultimosCobros.map((p) => (
                 <li key={p.id}>
                   <Link
@@ -246,7 +242,7 @@ export function DashboardPage() {
       {resumen && resumen.mayoresSaldos.length > 0 && (
         <section aria-label="Mayores saldos pendientes" className="mt-6 space-y-2">
           <h2 className="text-base font-semibold">Mayores saldos pendientes</h2>
-          <ul className="divide-y divide-line rounded-md border border-line bg-surface">
+          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface shadow-card">
             {resumen.mayoresSaldos.map((c) => (
               <li key={c.patientId}>
                 <Link
@@ -274,6 +270,29 @@ function tonoCita(estado: EstadoCita): "neutral" | "accent" | "ok" | "warn" | "d
   if (estado === "confirmada") return "accent";
   if (estado === "atendida") return "ok";
   return "warn";
+}
+
+/** Cifra de la banda con degradado de marca (texto blanco sobre `bg-marca`, contraste > 7:1). */
+function CifraBanda({ etiqueta, valor, to }: { etiqueta: string; valor: number; to?: string }) {
+  const contenido = (
+    <>
+      <dt className="text-13 font-medium text-white/85">{etiqueta}</dt>
+      <dd className="mt-1 font-mono text-3xl font-medium text-accent-ink md:text-4xl">{valor}</dd>
+    </>
+  );
+  const clases = "block bg-accent-deep/40 px-5 py-5";
+  return to ? (
+    <Link to={to} className={cn(clases, "min-h-touch transition-colors hover:bg-white/10")}>
+      {contenido}
+    </Link>
+  ) : (
+    <div className={clases}>{contenido}</div>
+  );
+}
+
+function saludo(): string {
+  const h = new Date().getHours();
+  return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches";
 }
 
 function TarjetaContador({
@@ -310,7 +329,7 @@ function TarjetaContador({
       )}
     </>
   );
-  const clases = "relative block rounded-lg border border-line bg-surface p-4 shadow-card";
+  const clases = "relative block rounded-xl border border-line bg-surface p-4 shadow-suave";
 
   return to ? (
     <Link to={to} className={cn(clases, "min-h-touch transition-colors hover:bg-accent-wash")}>

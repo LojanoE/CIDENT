@@ -17,7 +17,7 @@ export function PageHeader({ title, description, eyebrow, actions, className }: 
     <header className={cn("mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-3 md:mb-6", className)}>
       <div className="min-w-0">
         {eyebrow && <div className="mb-1 text-13 text-ink-soft">{eyebrow}</div>}
-        <h1 className="text-xl font-semibold leading-tight md:text-2xl">{title}</h1>
+        <h1 className="text-2xl font-semibold leading-tight tracking-tight md:text-3xl">{title}</h1>
         {description && <p className="mt-1 text-sm text-ink-soft">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
