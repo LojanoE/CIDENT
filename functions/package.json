@@ -5,7 +5,7 @@
   "description": "CIDENT — Cloud Functions (auth propio, PDFs, adjuntos)",
   "type": "module",
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "main": "lib/index.js",
   "scripts": {
