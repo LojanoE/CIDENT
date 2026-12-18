@@ -17,5 +17,6 @@ export * from "./consentimiento.js";
 export * from "./indicadores.js";
 export * from "./fotosClinicas.js";
 export * from "./certificado.js";
+export * from "./examenes.js";
 export * from "./cie10.js";
 export * from "./auditoria.js";

@@ -1,5 +1,5 @@
-import type { Certificado, Consentimiento, Paciente, CertificadoInput, EstadoPresupuesto, Presupuesto, Receta, RecetaInput } from "@cident/shared";
-import { ESTADOS_PRESUPUESTO, alertasAnamnesis, certificadoSchema, recetaSchema, separarDiagnosticos, textoCertificado, unirDiagnosticos } from "@cident/shared";
+import type { Certificado, Consentimiento, Paciente, PedidoExamenes, CertificadoInput, EstadoPresupuesto, Presupuesto, Receta, RecetaInput } from "@cident/shared";
+import { ESTADOS_PRESUPUESTO, alertasAnamnesis, certificadoSchema, recetaSchema, resumenPedido, separarDiagnosticos, textoCertificado, unirDiagnosticos } from "@cident/shared";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { onSnapshot, query, where } from "firebase/firestore";
 import { AlertTriangle, Download, FileText } from "lucide-react";
@@ -16,6 +16,7 @@ import { importarPresupuestoAceptado } from "../plan/planApi";
 import { useFirmaDocumento } from "../firma/useFirmaDocumento";
 import { Cie10Campo } from "./Cie10Campo";
 import { ConsentimientoForm } from "./ConsentimientoForm";
+import { PedidoExamenesForm } from "./PedidoExamenesForm";
 import { PresupuestoForm } from "./PresupuestoForm";
 import {
   actualizarEstadoPresupuesto,
@@ -24,6 +25,7 @@ import {
   generarCertificado,
   generarReceta,
   generarResumenAtencion,
+  pedidosExamenesCollection,
   presupuestosCollection,
   recetasCollection,
 } from "./documentosApi";
@@ -380,6 +382,7 @@ export function DocumentosPanel() {
 
   const [recetas, setRecetas] = useState<Receta[]>([]);
   const [certificados, setCertificados] = useState<Certificado[]>([]);
+  const [pedidos, setPedidos] = useState<PedidoExamenes[]>([]);
   const [consentimientos, setConsentimientos] = useState<Consentimiento[]>([]);
   const [presupuestos, setPresupuestos] = useState<Presupuesto[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -415,6 +418,24 @@ export function DocumentosPanel() {
         const lista = snap.docs.map((d) => d.data() as Certificado);
         lista.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
         setCertificados(lista);
+      },
+      (err) => setError(mensajeError(err)),
+    );
+  }, [patientId, visitId, centroId]);
+
+  useEffect(() => {
+    if (!patientId || !visitId) return;
+    const q = query(
+      pedidosExamenesCollection(patientId),
+      where("visitId", "==", visitId),
+      where("centroId", "==", centroId),
+    );
+    return onSnapshot(
+      q,
+      (snap) => {
+        const lista = snap.docs.map((d) => d.data() as PedidoExamenes);
+        lista.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        setPedidos(lista);
       },
       (err) => setError(mensajeError(err)),
     );
@@ -487,6 +508,14 @@ export function DocumentosPanel() {
           </CardBody>
         </Card>
       </div>
+
+      <Card>
+        <CardBody className="space-y-4">
+          <h3 className="text-base font-semibold">Pedido de exámenes</h3>
+          {!soloLectura && <PedidoExamenesForm patientId={patientId} visitId={visitId} />}
+          <ListaDocumentos titulo="Pedidos emitidos" documentos={pedidos} etiqueta={(p) => resumenPedido(p)} />
+        </CardBody>
+      </Card>
 
       <Card>
         <CardBody className="space-y-4">

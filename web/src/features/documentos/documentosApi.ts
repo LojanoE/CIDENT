@@ -4,9 +4,11 @@ import type {
   Consentimiento,
   GenerarCertificadoInput,
   GenerarConsentimientoInput,
+  GenerarPedidoExamenesInput,
   GenerarPresupuestoInput,
   GenerarRecetaInput,
   GenerarResumenAtencionInput,
+  PedidoExamenes,
   Presupuesto,
   Receta,
   TratamientoCatalogo,
@@ -21,6 +23,10 @@ export function recetasCollection(patientId: string, firestore: Firestore = db) 
 
 export function certificadosCollection(patientId: string, firestore: Firestore = db) {
   return collection(firestore, "patients", patientId, "certificates");
+}
+
+export function pedidosExamenesCollection(patientId: string, firestore: Firestore = db) {
+  return collection(firestore, "patients", patientId, "examOrders");
 }
 
 export function consentimientosCollection(patientId: string, firestore: Firestore = db) {
@@ -46,6 +52,11 @@ const generarCertificadoCallable = httpsCallable<
   { id: string; codigo: string; storagePath: string }
 >(functions, "generarCertificado");
 
+const generarPedidoExamenesCallable = httpsCallable<
+  GenerarPedidoExamenesInput,
+  { id: string; codigo: string; storagePath: string }
+>(functions, "generarPedidoExamenes");
+
 const generarConsentimientoCallable = httpsCallable<
   GenerarConsentimientoInput,
   { id: string; codigo: string; storagePath: string }
@@ -63,6 +74,11 @@ export async function generarReceta(input: GenerarRecetaInput) {
 
 export async function generarCertificado(input: GenerarCertificadoInput) {
   const res = await generarCertificadoCallable(input);
+  return res.data;
+}
+
+export async function generarPedidoExamenes(input: GenerarPedidoExamenesInput) {
+  const res = await generarPedidoExamenesCallable(input);
   return res.data;
 }
 
@@ -108,4 +124,4 @@ export async function obtenerIvaPorDefecto(centroId: string): Promise<number> {
   return typeof iva === "number" ? iva : 0;
 }
 
-export type { Certificado, Consentimiento, Presupuesto, Receta, TratamientoCatalogo };
+export type { Certificado, Consentimiento, PedidoExamenes, Presupuesto, Receta, TratamientoCatalogo };

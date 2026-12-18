@@ -1,6 +1,6 @@
 import { getFirestore } from "firebase-admin/firestore";
 
-export type TipoDocumentoCodigo = "receta" | "certificado" | "consentimiento" | "presupuesto" | "recibo";
+export type TipoDocumentoCodigo = "receta" | "certificado" | "consentimiento" | "presupuesto" | "recibo" | "examenes";
 
 const PREFIJOS: Record<TipoDocumentoCodigo, string> = {
   receta: "PR",
@@ -8,6 +8,7 @@ const PREFIJOS: Record<TipoDocumentoCodigo, string> = {
   consentimiento: "CO",
   presupuesto: "PS",
   recibo: "RC",
+  examenes: "PE",
 };
 
 function formatearFecha(fecha: Date): string {

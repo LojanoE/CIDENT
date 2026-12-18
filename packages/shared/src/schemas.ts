@@ -95,6 +95,22 @@ export const certificadoSchema = z.object({
 });
 export type CertificadoInput = z.infer<typeof certificadoSchema>;
 
+export const pedidoExamenesSchema = z
+  .object({
+    /** Ids de `CATALOGO_EXAMENES`. */
+    examenes: z.array(z.string().trim().min(1).max(40)).max(40).default([]),
+    /** Piezas o zona por examen (ej.: «1.6 y 2.5»). */
+    piezas: z.record(z.string().max(40), z.string().trim().max(100)).default({}),
+    otros: z.string().trim().max(1000).default(""),
+    diagnostico: z.string().trim().max(1000).default(""),
+    indicaciones: z.string().trim().max(1000).default(""),
+  })
+  .refine((v) => v.examenes.length > 0 || v.otros.length > 0, {
+    message: "Marca al menos un examen o escribe uno en «Otros».",
+    path: ["examenes"],
+  });
+export type PedidoExamenesInput = z.infer<typeof pedidoExamenesSchema>;
+
 // ---------------------------------------------------------------------------
 // Generación de documentos PDF (F5)
 // ---------------------------------------------------------------------------
@@ -120,6 +136,9 @@ export type GenerarRecetaInput = z.infer<typeof generarRecetaSchema>;
 
 export const generarCertificadoSchema = certificadoSchema.merge(referenciaVisitaSchema);
 export type GenerarCertificadoInput = z.infer<typeof generarCertificadoSchema>;
+
+export const generarPedidoExamenesSchema = pedidoExamenesSchema.and(referenciaVisitaSchema);
+export type GenerarPedidoExamenesInput = z.infer<typeof generarPedidoExamenesSchema>;
 
 export const generarResumenAtencionSchema = referenciaVisitaSchema;
 export type GenerarResumenAtencionInput = z.infer<typeof generarResumenAtencionSchema>;

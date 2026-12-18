@@ -305,6 +305,24 @@ export interface Certificado {
   createdAt: string;
 }
 
+export interface PedidoExamenes {
+  id: string;
+  centroId: string;
+  patientId: string;
+  visitId: string;
+  fecha: string;
+  /** Ids de `CATALOGO_EXAMENES`. */
+  examenes: string[];
+  piezas: Record<string, string>;
+  otros: string;
+  diagnostico: string;
+  indicaciones: string;
+  codigoUnico: string;
+  archivo: ArchivoRef;
+  emitidoPor: string;
+  createdAt: string;
+}
+
 export interface Consentimiento {
   id: string;
   centroId: string;

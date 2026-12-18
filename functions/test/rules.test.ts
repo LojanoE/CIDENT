@@ -147,6 +147,11 @@ beforeEach(async () => {
       patientId: "patientA",
       fecha: "2026-09-01",
     });
+    await setDoc(doc(db, "patients/patientA/examOrders", "exA1"), {
+      centroId: CENTRO_A,
+      patientId: "patientA",
+      fecha: "2026-09-01",
+    });
     await setDoc(doc(db, "portalLinks", "hashA1"), {
       centroId: CENTRO_A,
       patientId: "patientA",
@@ -349,6 +354,13 @@ describe("firestore.rules — aislamiento entre centros", () => {
     await assertSucceeds(getDoc(doc(dbA, "patients/patientA/consents", "consA1")));
     await assertFails(setDoc(doc(dbA, "patients/patientA/consents", "nuevo"), { centroId: CENTRO_A }));
     await assertFails(getDoc(doc(ctxDoctorB().firestore(), "patients/patientA/consents", "consA1")));
+  });
+
+  it("pedidos de exámenes: el doctor del centro los lee pero ningún cliente los escribe", async () => {
+    const dbA = ctxDoctorA().firestore();
+    await assertSucceeds(getDoc(doc(dbA, "patients/patientA/examOrders", "exA1")));
+    await assertFails(setDoc(doc(dbA, "patients/patientA/examOrders", "nuevo"), { centroId: CENTRO_A }));
+    await assertFails(getDoc(doc(ctxDoctorB().firestore(), "patients/patientA/examOrders", "exA1")));
   });
 
   it("plan de tratamiento: collection group solo con filtro por el propio centro", async () => {
