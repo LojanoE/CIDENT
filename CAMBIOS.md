@@ -6,7 +6,8 @@ Bitácora de lo que se cambia en Luna-Dental, del más reciente al más antiguo.
 
 ## 2026-12-18
 
-### Enviar por WhatsApp los PDF emitidos · sin publicar
+### Enviar por WhatsApp los PDF emitidos · publicado
+- **En computador** el botón abre directo el chat del paciente en WhatsApp Web (con el mensaje escrito) y descarga el PDF para arrastrarlo al chat; en celular sigue la hoja «Compartir» con el PDF adjunto.
 - **Botón «WhatsApp»** junto a «Descargar» en recetas, certificados, pedidos de exámenes, consentimientos y presupuestos; y «Enviar por WhatsApp» en el resumen de atención (lo genera y lo envía).
 - **Cómo funciona:** abre la hoja «Compartir» del sistema con el PDF adjunto (celular y Chrome/Edge); eliges WhatsApp y el contacto. Si el equipo no puede compartir archivos, ofrece descargar el PDF y abrir el chat del paciente con el mensaje listo.
 - **Seguridad:** el PDF llega por el backend (`obtenerPdfDocumento`), solo de rutas del propio centro, y queda en la auditoría como «Documento enviado por WhatsApp».
