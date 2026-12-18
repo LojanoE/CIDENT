@@ -6,6 +6,16 @@ Bitácora de lo que se cambia en Luna-Dental, del más reciente al más antiguo.
 
 ## 2026-12-18
 
+### Enviar por WhatsApp los PDF emitidos · sin publicar
+- **Botón «WhatsApp»** junto a «Descargar» en recetas, certificados, pedidos de exámenes, consentimientos y presupuestos; y «Enviar por WhatsApp» en el resumen de atención (lo genera y lo envía).
+- **Cómo funciona:** abre la hoja «Compartir» del sistema con el PDF adjunto (celular y Chrome/Edge); eliges WhatsApp y el contacto. Si el equipo no puede compartir archivos, ofrece descargar el PDF y abrir el chat del paciente con el mensaje listo.
+- **Seguridad:** el PDF llega por el backend (`obtenerPdfDocumento`), solo de rutas del propio centro, y queda en la auditoría como «Documento enviado por WhatsApp».
+- **Al publicar:** dar permiso IAM `run.invoker` a `obtenerpdfdocumento`.
+- **Archivos:**
+  - `packages/shared/src/whatsappDocumento.ts` (+ test), `schemas.ts`, `auditoria.ts`
+  - `functions/src/documentos/obtenerPdfDocumento.ts`, `functions/src/index.ts`
+  - `web/src/lib/compartirPdf.ts`, `web/src/features/documentos/BotonWhatsAppDocumento.tsx`, `DocumentosPanel.tsx`, `documentosApi.ts`
+
 ### Pedido de exámenes (radiografías, cefalometría y sangre) · sin publicar
 - **Nuevo documento en «Documentos» de la atención:** marcas los exámenes en casillas (radiografías, cefalometría, sangre), agregas «Otros» e indicaciones, y sale un PDF firmado con código PE-… en un solo pedido con secciones.
 - **Piezas:** periapical, coronal y tomografía piden la pieza o zona.

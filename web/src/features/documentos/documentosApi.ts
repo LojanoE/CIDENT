@@ -57,6 +57,18 @@ const generarPedidoExamenesCallable = httpsCallable<
   { id: string; codigo: string; storagePath: string }
 >(functions, "generarPedidoExamenes");
 
+const obtenerPdfDocumentoCallable = httpsCallable<{ storagePath: string }, { base64: string; nombre: string }>(
+  functions,
+  "obtenerPdfDocumento",
+);
+
+/** El PDF emitido como `File` (el bucket no tiene CORS: los bytes llegan por el backend). */
+export async function obtenerPdfDocumento(storagePath: string): Promise<File> {
+  const { data } = await obtenerPdfDocumentoCallable({ storagePath });
+  const bytes = Uint8Array.from(atob(data.base64), (c) => c.charCodeAt(0));
+  return new File([bytes], data.nombre, { type: "application/pdf" });
+}
+
 const generarConsentimientoCallable = httpsCallable<
   GenerarConsentimientoInput,
   { id: string; codigo: string; storagePath: string }

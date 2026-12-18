@@ -140,6 +140,9 @@ export type GenerarCertificadoInput = z.infer<typeof generarCertificadoSchema>;
 export const generarPedidoExamenesSchema = pedidoExamenesSchema.and(referenciaVisitaSchema);
 export type GenerarPedidoExamenesInput = z.infer<typeof generarPedidoExamenesSchema>;
 
+export const obtenerPdfDocumentoSchema = z.object({ storagePath: z.string().trim().min(1).max(500) });
+export type ObtenerPdfDocumentoInput = z.infer<typeof obtenerPdfDocumentoSchema>;
+
 export const generarResumenAtencionSchema = referenciaVisitaSchema;
 export type GenerarResumenAtencionInput = z.infer<typeof generarResumenAtencionSchema>;
 

@@ -14,6 +14,8 @@ import { useAtencion } from "../atenciones/useAtencion";
 import { obtenerPaciente } from "../pacientes/pacientesApi";
 import { importarPresupuestoAceptado } from "../plan/planApi";
 import { useFirmaDocumento } from "../firma/useFirmaDocumento";
+import { useCentroActual } from "../centros/centrosApi";
+import { BotonWhatsAppDocumento, type DatosWhatsApp } from "./BotonWhatsAppDocumento";
 import { Cie10Campo } from "./Cie10Campo";
 import { ConsentimientoForm } from "./ConsentimientoForm";
 import { PedidoExamenesForm } from "./PedidoExamenesForm";
@@ -219,7 +221,15 @@ function CertificadoForm({ patientId, visitId }: { patientId: string; visitId: s
   );
 }
 
-function ResumenAtencionBoton({ patientId, visitId }: { patientId: string; visitId: string }) {
+function ResumenAtencionBoton({
+  patientId,
+  visitId,
+  whatsapp,
+}: {
+  patientId: string;
+  visitId: string;
+  whatsapp: Omit<DatosWhatsApp, "tipo">;
+}) {
   const toast = useToast();
   const { conFirma, dialogo } = useFirmaDocumento();
   const [generando, setGenerando] = useState(false);
@@ -241,13 +251,30 @@ function ResumenAtencionBoton({ patientId, visitId }: { patientId: string; visit
     }
   };
 
+  // Genera el resumen (con firma) y devuelve su ruta para compartirlo; `null` si se canceló la firma.
+  const generarParaCompartir = async () => {
+    const resumen = await conFirma((firmaElectronica) =>
+      generarResumenAtencion({ patientId, visitId, firmaElectronica }),
+    );
+    return resumen ? resumen.storagePath : null;
+  };
+
   return (
     <>
       {dialogo}
-      <Button type="button" variant="secondary" loading={generando} onClick={generar}>
-        <FileText aria-hidden className="h-4 w-4" />
-        Generar resumen de atención (PDF)
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="secondary" loading={generando} onClick={generar}>
+          <FileText aria-hidden className="h-4 w-4" />
+          Generar resumen de atención (PDF)
+        </Button>
+        <BotonWhatsAppDocumento
+          {...whatsapp}
+          tipo="resumen"
+          resolverRuta={generarParaCompartir}
+          etiqueta="Enviar por WhatsApp"
+          variant="secondary"
+        />
+      </div>
     </>
   );
 }
@@ -317,11 +344,13 @@ function ListaDocumentos<
   documentos,
   etiqueta,
   acciones,
+  whatsapp,
 }: {
   titulo: string;
   documentos: T[];
   etiqueta: (doc: T) => string;
   acciones?: (doc: T) => ReactNode;
+  whatsapp?: DatosWhatsApp;
 }) {
   const toast = useToast();
   const idTitulo = useId();
@@ -354,6 +383,9 @@ function ListaDocumentos<
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {acciones?.(doc)}
+                {whatsapp && (
+                  <BotonWhatsAppDocumento {...whatsapp} storagePath={doc.archivo.storagePath} codigo={doc.codigoUnico} />
+                )}
                 <Button
                   type="button"
                   variant="ghost"
@@ -386,6 +418,24 @@ export function DocumentosPanel() {
   const [consentimientos, setConsentimientos] = useState<Consentimiento[]>([]);
   const [presupuestos, setPresupuestos] = useState<Presupuesto[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [paciente, setPaciente] = useState<Paciente | null>(null);
+  const centro = useCentroActual(centroId);
+
+  useEffect(() => {
+    if (!patientId) return;
+    let vigente = true;
+    obtenerPaciente(patientId)
+      .then((p) => vigente && setPaciente(p))
+      .catch(() => undefined); // Sin el paciente el envío funciona igual, solo que sin elegir su chat.
+    return () => {
+      vigente = false;
+    };
+  }, [patientId]);
+
+  const datosWhatsApp = {
+    paciente: paciente ? { nombre: `${paciente.nombres} ${paciente.apellidos}`, telefono: paciente.telefono } : null,
+    centro: centro.nombre ?? "",
+  };
 
   useEffect(() => {
     if (!patientId || !visitId) return;
@@ -492,7 +542,12 @@ export function DocumentosPanel() {
           <CardBody className="space-y-4">
             <h3 className="text-base font-semibold">Receta</h3>
             {!soloLectura && <RecetaForm patientId={patientId} visitId={visitId} />}
-            <ListaDocumentos titulo="Recetas emitidas" documentos={recetas} etiqueta={(r) => r.diagnostico || "—"} />
+            <ListaDocumentos
+              titulo="Recetas emitidas"
+              documentos={recetas}
+              etiqueta={(r) => r.diagnostico || "—"}
+              whatsapp={{ ...datosWhatsApp, tipo: "receta" }}
+            />
           </CardBody>
         </Card>
 
@@ -504,6 +559,7 @@ export function DocumentosPanel() {
               titulo="Certificados emitidos"
               documentos={certificados}
               etiqueta={(c) => c.motivo || "—"}
+              whatsapp={{ ...datosWhatsApp, tipo: "certificado" }}
             />
           </CardBody>
         </Card>
@@ -513,7 +569,12 @@ export function DocumentosPanel() {
         <CardBody className="space-y-4">
           <h3 className="text-base font-semibold">Pedido de exámenes</h3>
           {!soloLectura && <PedidoExamenesForm patientId={patientId} visitId={visitId} />}
-          <ListaDocumentos titulo="Pedidos emitidos" documentos={pedidos} etiqueta={(p) => resumenPedido(p)} />
+          <ListaDocumentos
+            titulo="Pedidos emitidos"
+            documentos={pedidos}
+            etiqueta={(p) => resumenPedido(p)}
+            whatsapp={{ ...datosWhatsApp, tipo: "examenes" }}
+          />
         </CardBody>
       </Card>
 
@@ -525,6 +586,7 @@ export function DocumentosPanel() {
             titulo="Consentimientos firmados"
             documentos={consentimientos}
             etiqueta={(c) => `${c.titulo} · ${c.tratamiento}`}
+            whatsapp={{ ...datosWhatsApp, tipo: "consentimiento" }}
           />
         </CardBody>
       </Card>
@@ -540,6 +602,7 @@ export function DocumentosPanel() {
               `Total $ ${p.total.toFixed(2)} · ${p.lineas.length} ${p.lineas.length === 1 ? "tratamiento" : "tratamientos"}`
             }
             acciones={(p) => <EstadoDelPresupuesto presupuesto={p} editable={atencion.estado !== "anulada"} />}
+            whatsapp={{ ...datosWhatsApp, tipo: "presupuesto" }}
           />
         </CardBody>
       </Card>
@@ -550,7 +613,7 @@ export function DocumentosPanel() {
             <h3 className="text-base font-semibold">Resumen de la atención</h3>
             <p className="text-13 text-ink-soft">Un PDF con la ficha, el odontograma y los índices de esta atención.</p>
           </div>
-          <ResumenAtencionBoton patientId={patientId} visitId={visitId} />
+          <ResumenAtencionBoton patientId={patientId} visitId={visitId} whatsapp={datosWhatsApp} />
         </CardBody>
       </Card>
     </div>
