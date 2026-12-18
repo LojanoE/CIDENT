@@ -1,5 +1,5 @@
 import { mensajeDocumento, type TipoDocumentoCompartido } from "@cident/shared";
-import { MessageCircle } from "lucide-react";
+import { ExternalLink, MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { Button, Dialog, estiloBoton, useToast } from "../../components/ui";
 import { compartirArchivo, descargarArchivo, puedeCompartirArchivo } from "../../lib/compartirPdf";
@@ -42,17 +42,16 @@ export function BotonWhatsAppDocumento({
   const texto = mensajeDocumento({ tipo, paciente: paciente?.nombre ?? "", centro, codigo });
   const chat = enlaceWhatsApp(paciente?.telefono ?? "", texto);
 
-  const enviar = async () => {
-    const escritorio = esEscritorio();
-    // En computador se abre el chat del paciente en este mismo toque (si no, el navegador bloquea la ventana)
-    // y el PDF se descarga mientras tanto, listo para arrastrarlo al chat.
-    if (escritorio) window.open(enlaceChatDirecto(paciente?.telefono ?? "", texto), "_blank", "noopener,noreferrer");
+  /** `compartir`: hoja del sistema con el PDF adjunto (eliges el contacto). `chat`: chat del paciente en WhatsApp Web + PDF descargado. */
+  const enviar = async (modo: "compartir" | "chat") => {
+    // El chat se abre en el mismo toque (si no, el navegador bloquea la ventana); el PDF se descarga mientras tanto.
+    if (modo === "chat") window.open(enlaceChatDirecto(paciente?.telefono ?? "", texto), "_blank", "noopener,noreferrer");
     setCargando(true);
     try {
       const ruta = storagePath ?? (await resolverRuta?.()) ?? null;
       if (!ruta) return; // canceló (p. ej. la firma)
       const file = await obtenerPdfDocumento(ruta);
-      if (escritorio) {
+      if (modo === "chat") {
         descargarArchivo(file);
         toast.ok("PDF descargado: arrástralo al chat de WhatsApp para enviarlo.");
         return;
@@ -82,11 +81,25 @@ export function BotonWhatsAppDocumento({
         loading={cargando}
         disabled={!enLinea}
         aria-label={`Enviar por WhatsApp${codigo ? ` ${codigo}` : ""}`}
-        onClick={enviar}
+        onClick={() => enviar("compartir")}
       >
         <MessageCircle aria-hidden className="h-4 w-4" />
         <span className={etiqueta === "WhatsApp" ? "hidden sm:inline" : undefined}>{etiqueta}</span>
       </Button>
+      {esEscritorio() && (
+        <Button
+          type="button"
+          variant={variant}
+          size="sm"
+          disabled={!enLinea || cargando}
+          title="Abre el chat del paciente en WhatsApp Web y descarga el PDF para arrastrarlo"
+          aria-label={`Abrir chat de WhatsApp del paciente${codigo ? ` (${codigo})` : ""}`}
+          onClick={() => enviar("chat")}
+        >
+          <ExternalLink aria-hidden className="h-4 w-4" />
+          Chat
+        </Button>
+      )}
       <Dialog
         open={listo !== null}
         onClose={() => setListo(null)}
