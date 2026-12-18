@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CATEGORIAS_GASTO, CONDICIONES, ESTADOS_CITA, ESTADOS_ITEM_PLAN, FORMAS_PAGO, ZONAS } from "./types.js";
+import { CATEGORIAS_GASTO, CENTRO_PLATAFORMA, CONDICIONES, ESTADOS_CITA, ESTADOS_ITEM_PLAN, FORMAS_PAGO, ROLES, ZONAS } from "./types.js";
 import { TIPOS_TOMA } from "./fotosClinicas.js";
 
 export const cedulaSchema = z
@@ -265,7 +265,7 @@ export type LoginInput = z.infer<typeof loginSchema>;
 
 export const crearUsuarioSchema = z.object({
   centroId: z.string().trim().min(1),
-  rol: z.enum(["admin", "profesional"]),
+  rol: z.enum(ROLES),
   usuario: z
     .string()
     .trim()
@@ -281,7 +281,7 @@ export type CrearUsuarioInput = z.infer<typeof crearUsuarioSchema>;
 export const actualizarUsuarioSchema = z.object({
   uid: z.string().min(1),
   centroId: z.string().trim().min(1).optional(),
-  rol: z.enum(["admin", "profesional"]).optional(),
+  rol: z.enum(ROLES).optional(),
   nombreCompleto: z.string().trim().min(1).max(150).optional(),
   registroProfesional: z.string().trim().max(60).optional(),
   activo: z.boolean().optional(),
@@ -296,6 +296,22 @@ export const actualizarUsuarioSchema = z.object({
     .transform((v) => v ?? undefined),
 });
 export type ActualizarUsuarioInput = z.infer<typeof actualizarUsuarioSchema>;
+
+/** Alta de un centro por Luna-Dental. El id es el del documento: minúsculas, números y guiones. */
+export const crearCentroSchema = z.object({
+  centroId: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3, "Mínimo 3 caracteres")
+    .max(40)
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Solo minúsculas, números y guiones")
+    .refine((id) => id !== CENTRO_PLATAFORMA, "Ese identificador está reservado"),
+  nombre: z.string().trim().min(1).max(150),
+  direccion: z.string().trim().max(200).default(""),
+  telefono: z.string().trim().max(40).default(""),
+});
+export type CrearCentroInput = z.input<typeof crearCentroSchema>;
 
 // ---------------------------------------------------------------------------
 // Centros

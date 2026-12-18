@@ -1,9 +1,9 @@
-import { actualizarCentroSchema, type Centro, type LogoCentro } from "@cident/shared";
-import { getFirestore } from "firebase-admin/firestore";
+import { actualizarCentroCompletoSchema, type Centro, type LogoCentro } from "@cident/shared";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { registrarAuditoria } from "../lib/auditoria.js";
-import { requireAdmin } from "../lib/guards.js";
+import { requireAuth, requireMismoCentro } from "../lib/guards.js";
 import { validarImagenLogo } from "../lib/imagen.js";
 
 /**
@@ -25,13 +25,27 @@ function rutaLogo(centroId: string, extension: string): string {
 }
 
 export const actualizarCentro = onCall({ region: "southamerica-east1" }, async (request) => {
-  const contexto = requireAdmin(request);
+  // Cada centro se configura solo: cualquier usuario del centro, pero únicamente el suyo (plataforma, cualquiera).
+  const contexto = requireAuth(request);
 
-  const parsed = actualizarCentroSchema.safeParse(request.data);
+  const parsed = actualizarCentroCompletoSchema.safeParse(request.data);
   if (!parsed.success) {
     throw new HttpsError("invalid-argument", "Datos inválidos.");
   }
-  const { centroId, nombre, direccion, telefono, piePdf, ciudad, plantillaRecordatorio, logo, quitarLogo } = parsed.data;
+  const {
+    centroId,
+    nombre,
+    direccion,
+    telefono,
+    piePdf,
+    ciudad,
+    plantillaRecordatorio,
+    horario,
+    consentimientos,
+    logo,
+    quitarLogo,
+  } = parsed.data;
+  requireMismoCentro(contexto, centroId);
 
   const db = getFirestore();
   const centroRef = db.collection("centros").doc(centroId);
@@ -54,6 +68,14 @@ export const actualizarCentro = onCall({ region: "southamerica-east1" }, async (
   if (piePdf !== undefined) actualizacion.piePdf = piePdf;
   if (ciudad !== undefined) actualizacion.ciudad = ciudad;
   if (plantillaRecordatorio !== undefined) actualizacion.plantillaRecordatorio = plantillaRecordatorio;
+
+  if (horario !== undefined) actualizacion.horario = horario;
+  if (consentimientos !== undefined) {
+    // Rutas con punto: se cambia solo la plantilla indicada; `null` la borra (vuelve a la de fábrica).
+    for (const [plantilla, valor] of Object.entries(consentimientos)) {
+      actualizacion[`consentimientos.${plantilla}`] = valor ?? FieldValue.delete();
+    }
+  }
 
   let logoCambiado: "subido" | "quitado" | null = null;
 
@@ -90,10 +112,10 @@ export const actualizarCentro = onCall({ region: "southamerica-east1" }, async (
   await registrarAuditoria({
     accion: "centro_actualizado",
     uid: contexto.uid,
-    centroId: contexto.claims.centroId,
+    centroId,
     entidad: { tipo: "centros", id: centroId },
     detalle: {
-      campos: Object.keys(actualizacion).filter((c) => c !== "updatedAt"),
+      campos: [...new Set(Object.keys(actualizacion).map((c) => c.split(".")[0]))].filter((c) => c !== "updatedAt"),
       logoCambiado,
     },
   });

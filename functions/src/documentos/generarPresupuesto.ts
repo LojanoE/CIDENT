@@ -6,7 +6,7 @@ import * as logger from "firebase-functions/logger";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { registrarAuditoria } from "../lib/auditoria.js";
 import { siguienteCodigo } from "../lib/counters.js";
-import { requireAuth } from "../lib/guards.js";
+import { esPlataforma, requireAuth } from "../lib/guards.js";
 import { FIRMA_KEK } from "../lib/cifrado.js";
 import { prepararFirma } from "../firma/prepararFirma.js";
 import { obtenerLogoBuffer } from "../pdf/logo.js";
@@ -38,8 +38,7 @@ export const generarPresupuesto = onCall({ region: "southamerica-east1", secrets
     throw new HttpsError("failed-precondition", "La atención está finalizada. Reábrela para emitir documentos.");
   }
 
-  const esAdmin = contexto.claims.rol === "admin";
-  if (!esAdmin && paciente.centroId !== contexto.claims.centroId) {
+  if (!esPlataforma(contexto) && paciente.centroId !== contexto.claims.centroId) {
     throw new HttpsError("permission-denied", "No pertenece a su centro.");
   }
   if (visita.centroId !== paciente.centroId) {
@@ -148,7 +147,8 @@ export const generarPresupuesto = onCall({ region: "southamerica-east1", secrets
       vistos.add(clave);
       batch.set(
         db.collection("centros").doc(paciente.centroId).collection("tratamientos").doc(clave),
-        { nombre: l.tratamiento, precioUnitario: l.precioUnitario, usos: FieldValue.increment(1), updatedAt: ahora },
+        // `precio` (el fijado por el centro en Configuración) no se toca: solo se anota el último usado.
+        { nombre: l.tratamiento, ultimoPrecio: l.precioUnitario, usos: FieldValue.increment(1), updatedAt: ahora },
         { merge: true },
       );
     }

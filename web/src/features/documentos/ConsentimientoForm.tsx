@@ -57,15 +57,19 @@ export function ConsentimientoForm({ patientId, visitId }: { patientId: string; 
   const nombrePaciente = paciente ? `${paciente.nombres} ${paciente.apellidos}` : "";
   const textoPlantilla = useMemo(
     () =>
-      armarConsentimiento(plantilla, {
-        paciente: nombrePaciente,
-        cedula: paciente?.cedula ?? "",
-        tratamiento,
-        pieza,
-        profesional,
-        centro: centro.nombre ?? "",
-      }),
-    [plantilla, nombrePaciente, paciente?.cedula, tratamiento, pieza, profesional, centro.nombre],
+      armarConsentimiento(
+        plantilla,
+        {
+          paciente: nombrePaciente,
+          cedula: paciente?.cedula ?? "",
+          tratamiento,
+          pieza,
+          profesional,
+          centro: centro.nombre ?? "",
+        },
+        centro.consentimientos?.[plantilla]?.texto,
+      ),
+    [plantilla, nombrePaciente, paciente?.cedula, tratamiento, pieza, profesional, centro.nombre, centro.consentimientos],
   );
 
   // Mientras el profesional no edite el texto a mano, sigue a la plantilla y a los datos.

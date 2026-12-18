@@ -4,12 +4,12 @@ import { useAuth, type Sesion } from "./AuthProvider";
 
 interface ProtectedRouteProps {
   children: ReactNode;
-  /** Si se indica, además de requerir sesión, exige que `sesion.rol` coincida. */
-  rolRequerido?: Sesion["rol"];
+  /** Si se indica, además de requerir sesión, exige que `sesion.rol` sea uno de estos. */
+  roles?: Sesion["rol"][];
 }
 
 /** Bloquea el acceso hasta confirmar sesión con `centroId`/`rol` ya propagados. */
-export function ProtectedRoute({ children, rolRequerido }: ProtectedRouteProps) {
+export function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
   const { sesion, cargando } = useAuth();
 
   if (cargando) {
@@ -20,7 +20,7 @@ export function ProtectedRoute({ children, rolRequerido }: ProtectedRouteProps) 
     return <Navigate to="/login" replace />;
   }
 
-  if (rolRequerido && sesion.rol !== rolRequerido) {
+  if (roles && !roles.includes(sesion.rol)) {
     return <Navigate to="/" replace />;
   }
 

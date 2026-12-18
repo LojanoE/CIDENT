@@ -30,10 +30,14 @@ export function useCentroActual(centroId: string | undefined): {
   plantillaRecordatorio?: string;
   direccion?: string;
   telefono?: string;
+  horario?: Centro["horario"];
+  consentimientos?: Centro["consentimientos"];
 } {
   const [logoUrl, setLogoUrl] = useState<string>(LOGO_RESPALDO);
   const [nombre, setNombre] = useState<string | null>(null);
-  const [datos, setDatos] = useState<{ plantillaRecordatorio?: string; direccion?: string; telefono?: string }>({});
+  const [datos, setDatos] = useState<
+    Partial<Pick<Centro, "plantillaRecordatorio" | "direccion" | "telefono" | "horario" | "consentimientos">>
+  >({});
 
   useEffect(() => {
     setNombre(null);
@@ -49,6 +53,8 @@ export function useCentroActual(centroId: string | undefined): {
         plantillaRecordatorio: centro?.plantillaRecordatorio,
         direccion: centro?.direccion,
         telefono: centro?.telefono,
+        horario: centro?.horario,
+        consentimientos: centro?.consentimientos,
       });
       const storagePath = centro?.logo?.storagePath;
       if (!storagePath) {

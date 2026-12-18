@@ -4,11 +4,18 @@ service cloud.firestore {
 
     function claims()   { return request.auth.token; }
     function signedIn() { return request.auth != null && claims().centroId is string; }
+    // Luna-Dental (el proveedor): el único rol que cruza entre centros. Su claim centroId es el
+    // centinela 'plataforma', que no coincide con ningún centro real.
+    function esPlataforma() { return signedIn() && claims().rol == 'plataforma'; }
     function esAdmin()  { return signedIn() && claims().rol == 'admin'; }
     function miCentro() { return claims().centroId; }
+    // Admin DE ESE centro (o plataforma): el admin nunca actúa sobre datos de otro centro.
+    function adminDe(data) {
+      return esPlataforma() || (esAdmin() && data.centroId == miCentro());
+    }
 
     function puedeLeer(data) {
-      return signedIn() && (esAdmin() || data.centroId == miCentro());
+      return signedIn() && (esPlataforma() || data.centroId == miCentro());
     }
     // Un get() sobre un documento inexistente entrega resource == null; leer
     // ese "no existe" no filtra datos, así que basta con estar autenticado.
@@ -16,8 +23,8 @@ service cloud.firestore {
       return recurso == null ? signedIn() : puedeLeer(recurso.data);
     }
     function centroValido(nuevo) {
-      return signedIn() && (esAdmin() ? nuevo.centroId is string
-                                      : nuevo.centroId == miCentro());
+      return signedIn() && (esPlataforma() ? nuevo.centroId is string
+                                           : nuevo.centroId == miCentro());
     }
     function noMueveCentro() {
       return request.resource.data.centroId == resource.data.centroId;
@@ -28,8 +35,8 @@ service cloud.firestore {
       // Un profesional ve a sus colegas del mismo centro: la agenda compartida
       // necesita nombrar a quién atiende. En una consulta de lista las rules se
       // evalúan documento por documento, así que el cliente DEBE filtrar por
-      // centroId; AdminUsersPage sigue sin filtro porque entra por esAdmin().
-      allow read:  if esAdmin()
+      // centroId; AdminUsersPage sigue sin filtro solo para plataforma.
+      allow read:  if esPlataforma()
                    || (request.auth != null && uid == request.auth.uid)
                    || (signedIn() && resource != null && resource.data.centroId == miCentro());
       allow write: if false;
@@ -42,21 +49,21 @@ service cloud.firestore {
     // Portal del paciente: el personal ve si hay enlace activo y hasta cuándo (el doc guarda solo el
     // hash del token). Crear y revocar es exclusivo de las callables.
     match /portalLinks/{id} { allow read: if puedeLeerRecurso(resource); allow write: if false; }
-    match /auditLogs/{id}   { allow read: if esAdmin(); allow write: if false; }
+    match /auditLogs/{id}   { allow read: if signedIn() && adminDe(resource.data); allow write: if false; }
 
     match /centros/{centroId} {
-      allow read:  if signedIn() && (esAdmin() || centroId == miCentro());
+      allow read:  if signedIn() && (esPlataforma() || centroId == miCentro());
       allow write: if false;
 
       // Catálogo de tratamientos con precios propios del centro; lo escribe solo el backend.
       match /tratamientos/{id} {
-        allow read:  if signedIn() && (esAdmin() || centroId == miCentro());
+        allow read:  if signedIn() && (esPlataforma() || centroId == miCentro());
         allow write: if false;
       }
 
       // Egresos del centro; los crea y anula solo el backend.
       match /gastos/{id} {
-        allow read:  if signedIn() && (esAdmin() || centroId == miCentro());
+        allow read:  if signedIn() && (esPlataforma() || centroId == miCentro());
         allow write: if false;
       }
     }
@@ -65,14 +72,14 @@ service cloud.firestore {
       allow read:   if puedeLeerRecurso(resource);
       allow create: if centroValido(request.resource.data)
                     && key == request.resource.data.centroId + '_' + request.resource.data.cedula;
-      allow update, delete: if esAdmin();
+      allow update, delete: if signedIn() && adminDe(resource.data);
     }
 
     match /patients/{patientId} {
       allow read:   if puedeLeerRecurso(resource);
       allow create: if centroValido(request.resource.data);
       allow update: if puedeLeer(resource.data) && noMueveCentro();
-      allow delete: if esAdmin();
+      allow delete: if signedIn() && adminDe(resource.data);
 
       match /visits/{visitId} {
         allow read:   if puedeLeerRecurso(resource);
@@ -98,7 +105,7 @@ service cloud.firestore {
           allow read:   if puedeLeerRecurso(resource);
           allow create: if centroValido(request.resource.data);
           allow update: if puedeLeer(resource.data) && noMueveCentro();
-          allow delete: if esAdmin();
+          allow delete: if signedIn() && adminDe(resource.data);
         }
       }
 
@@ -146,7 +153,7 @@ service cloud.firestore {
       allow update: if puedeLeer(resource.data) && noMueveCentro();
       // Cancelar es un cambio de estado, no un delete: el borrado real queda
       // solo para admin para no perder el historial de la agenda.
-      allow delete: if esAdmin();
+      allow delete: if signedIn() && adminDe(resource.data);
     }
 
     // Collection group: el doctor DEBE incluir where('centroId','==',X)

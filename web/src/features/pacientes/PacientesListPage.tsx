@@ -45,7 +45,8 @@ function TarjetaPaciente({ p }: { p: Paciente }) {
 
 export function PacientesListPage() {
   const { sesion } = useAuth();
-  const esAdmin = sesion?.rol === "admin";
+  // Solo Luna-Dental ve pacientes de varios centros; un admin queda en el suyo.
+  const esAdmin = sesion?.rol === "plataforma";
   const [centros, setCentros] = useState<Centro[] | null>(null);
 
   useEffect(() => {

@@ -1,4 +1,4 @@
-import type { PresupuestoInput, TratamientoCatalogo } from "@cident/shared";
+import { precioDeCatalogo, type PresupuestoInput, type TratamientoCatalogo } from "@cident/shared";
 import { calcularTotalesPresupuesto, presupuestoSchema } from "@cident/shared";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Trash2 } from "lucide-react";
@@ -86,7 +86,7 @@ export function PresupuestoForm({
   /** Al escribir o elegir un tratamiento del catálogo, prellena su último precio (editable). */
   const alCambiarTratamiento = (indice: number, nombre: string) => {
     const conocido = catalogo.find((t) => t.nombre.toLowerCase() === nombre.trim().toLowerCase());
-    if (conocido) setValue(`lineas.${indice}.precioUnitario`, conocido.precioUnitario);
+    if (conocido) setValue(`lineas.${indice}.precioUnitario`, precioDeCatalogo(conocido));
   };
 
   const enviar = async (values: PresupuestoInput) => {

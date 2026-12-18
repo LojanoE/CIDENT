@@ -80,7 +80,12 @@ export interface DatosConsentimiento {
 }
 
 /** Texto de la plantilla con las variables reemplazadas. La pieza se escribe «, pieza 16» o queda vacía. */
-export function armarConsentimiento(plantilla: PlantillaConsentimiento, datos: DatosConsentimiento): string {
+export function armarConsentimiento(
+  plantilla: PlantillaConsentimiento,
+  datos: DatosConsentimiento,
+  /** Texto propio del centro; si falta se usa el de la plantilla por defecto. */
+  textoPlantilla?: string,
+): string {
   const valores: Record<VariableConsentimiento, string> = {
     paciente: datos.paciente.trim(),
     cedula: datos.cedula.trim(),
@@ -89,7 +94,7 @@ export function armarConsentimiento(plantilla: PlantillaConsentimiento, datos: D
     profesional: datos.profesional.trim(),
     centro: datos.centro.trim(),
   };
-  return CONSENTIMIENTOS[plantilla].texto.replace(/\{(\w+)\}/g, (m, clave: string) =>
+  return (textoPlantilla ?? CONSENTIMIENTOS[plantilla].texto).replace(/\{(\w+)\}/g, (m, clave: string) =>
     clave in valores ? valores[clave as VariableConsentimiento] : m,
   );
 }

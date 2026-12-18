@@ -4,7 +4,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { registrarAuditoria } from "../lib/auditoria.js";
-import { requireAuth } from "../lib/guards.js";
+import { esPlataforma, requireAuth } from "../lib/guards.js";
 import { FIRMA_KEK } from "../lib/cifrado.js";
 import { prepararFirma } from "../firma/prepararFirma.js";
 import { obtenerLogoBuffer } from "../pdf/logo.js";
@@ -52,8 +52,7 @@ export const generarResumenAtencion = onCall({ region: "southamerica-east1", sec
       return i.realizado?.nota ? `${base} — ${i.realizado.nota}` : base;
     });
 
-  const esAdmin = contexto.claims.rol === "admin";
-  if (!esAdmin && paciente.centroId !== contexto.claims.centroId) {
+  if (!esPlataforma(contexto) && paciente.centroId !== contexto.claims.centroId) {
     throw new HttpsError("permission-denied", "No pertenece a su centro.");
   }
   if (atencion.centroId !== paciente.centroId) {

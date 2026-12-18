@@ -3,13 +3,23 @@
  * Fuente de verdad única para la forma de los documentos de Firestore.
  */
 
+import type { HorarioAtencion } from "./agenda.js";
+import type { PlantillaConsentimiento } from "./consentimiento.js";
 import type { TipoToma } from "./fotosClinicas.js";
 
 // ---------------------------------------------------------------------------
 // Identidad y centros
 // ---------------------------------------------------------------------------
 
-export type Rol = "admin" | "profesional";
+/**
+ * `plataforma` es el personal de Luna-Dental (el proveedor): crea centros y sus primeros admins y
+ * puede cruzar entre centros. `admin` es el dueño de UN centro y nunca sale de él.
+ */
+export const ROLES = ["plataforma", "admin", "profesional"] as const;
+export type Rol = (typeof ROLES)[number];
+
+/** `centroId` del claim de un usuario `plataforma`: no coincide con ningún centro real. */
+export const CENTRO_PLATAFORMA = "plataforma";
 
 /** Logo propio del centro, subido desde el panel de administración. */
 export interface LogoCentro {
@@ -32,6 +42,10 @@ export interface Centro {
   presupuestoIva?: number;
   /** Mensaje del recordatorio de cita por WhatsApp, con variables `{paciente}`, `{fecha}`... Ausente = el por defecto. */
   plantillaRecordatorio?: string;
+  /** Horario de atención de la agenda; ausente = `HORARIO_POR_DEFECTO`. */
+  horario?: HorarioAtencion;
+  /** Textos de consentimiento propios del centro, por plantilla; ausente = los por defecto. */
+  consentimientos?: Partial<Record<PlantillaConsentimiento, { titulo: string; texto: string }>>;
 }
 
 /** Resumen del certificado de firma electrónica del profesional. */
@@ -434,10 +448,17 @@ export interface Gasto {
   createdAt: string;
 }
 
-/** Tratamientos que el centro ya presupuestó, con su último precio (autocompletado). */
+/**
+ * Catálogo de tratamientos del centro. `precio` lo fija el centro; `ultimoPrecio` lo deja el
+ * último presupuesto. `precioUnitario` es el campo de los docs anteriores a la configuración.
+ */
 export interface TratamientoCatalogo {
+  /** Id del documento (`claveTratamiento`); lo agrega la lectura. */
+  clave?: string;
   nombre: string;
-  precioUnitario: number;
+  precio?: number;
+  ultimoPrecio?: number;
+  precioUnitario?: number;
   usos: number;
   updatedAt: string;
 }

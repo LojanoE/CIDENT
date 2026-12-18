@@ -31,6 +31,7 @@ const ADMIN = "admin1";
 
 const claimsDoctor = (centroId: string) => ({ centroId, rol: "profesional" });
 const claimsAdmin = () => ({ centroId: CENTRO_A, rol: "admin" });
+const claimsPlataforma = () => ({ centroId: "plataforma", rol: "plataforma" });
 
 beforeAll(async () => {
   testEnv = await initializeTestEnvironment({
@@ -208,6 +209,9 @@ function ctxDoctorB() {
 function ctxAdmin() {
   return testEnv.authenticatedContext(ADMIN, claimsAdmin());
 }
+function ctxPlataforma() {
+  return testEnv.authenticatedContext("plataforma1", claimsPlataforma());
+}
 function ctxAnon() {
   return testEnv.unauthenticatedContext();
 }
@@ -382,15 +386,59 @@ describe("firestore.rules — aislamiento entre centros", () => {
     await assertSucceeds(deleteDoc(doc(db, "patients", "patientA")));
   });
 
-  it("admin ve pacientes de ambos centros", async () => {
+  it("admin NO ve pacientes de otro centro: solo plataforma cruza entre centros", async () => {
     const db = ctxAdmin().firestore();
+    await assertSucceeds(getDoc(doc(db, "patients", "patientA")));
+    await assertFails(getDoc(doc(db, "patients", "patientB")));
+  });
+
+  it("plataforma ve pacientes de ambos centros", async () => {
+    const db = ctxPlataforma().firestore();
     await assertSucceeds(getDoc(doc(db, "patients", "patientA")));
     await assertSucceeds(getDoc(doc(db, "patients", "patientB")));
   });
 
-  it("admin puede consultar visits de collection group sin filtrar por centro", async () => {
+  it("admin no puede eliminar un paciente de otro centro, plataforma sí", async () => {
+    await assertFails(deleteDoc(doc(ctxAdmin().firestore(), "patients", "patientB")));
+    await assertSucceeds(deleteDoc(doc(ctxPlataforma().firestore(), "patients", "patientB")));
+  });
+
+  it("admin no puede crear un paciente en otro centro", async () => {
     const db = ctxAdmin().firestore();
-    await assertSucceeds(getDocs(collectionGroup(db, "visits")));
+    await assertFails(setDoc(doc(db, "patients", "nuevoB"), { centroId: CENTRO_B, cedula: "1", nombres: "X", apellidos: "Y" }));
+  });
+
+  it("admin consulta visits de collection group solo filtrando por su centro; plataforma sin filtrar", async () => {
+    const dbAdmin = ctxAdmin().firestore();
+    await assertFails(getDocs(collectionGroup(dbAdmin, "visits")));
+    await assertSucceeds(getDocs(query(collectionGroup(dbAdmin, "visits"), where("centroId", "==", CENTRO_A))));
+    await assertSucceeds(getDocs(collectionGroup(ctxPlataforma().firestore(), "visits")));
+  });
+
+  it("users: el admin lee los de su centro (filtrando) y no los de otro; plataforma lee todos", async () => {
+    const dbAdmin = ctxAdmin().firestore();
+    await assertSucceeds(getDocs(query(collection(dbAdmin, "users"), where("centroId", "==", CENTRO_A))));
+    await assertFails(getDocs(query(collection(dbAdmin, "users"), where("centroId", "==", CENTRO_B))));
+    await assertFails(getDocs(collection(dbAdmin, "users")));
+    await assertSucceeds(getDocs(collection(ctxPlataforma().firestore(), "users")));
+  });
+
+  it("centros: el admin lee solo el suyo; plataforma lee todos", async () => {
+    const dbAdmin = ctxAdmin().firestore();
+    await assertSucceeds(getDoc(doc(dbAdmin, "centros", CENTRO_A)));
+    await assertFails(getDoc(doc(dbAdmin, "centros", CENTRO_B)));
+    await assertSucceeds(getDocs(collection(ctxPlataforma().firestore(), "centros")));
+  });
+
+  it("auditLogs: el admin lee los de su centro y no los de otro; el profesional ninguno", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "auditLogs", "logA"), { centroId: CENTRO_A, accion: "login_exitoso" });
+      await setDoc(doc(context.firestore(), "auditLogs", "logB"), { centroId: CENTRO_B, accion: "login_exitoso" });
+    });
+    const dbAdmin = ctxAdmin().firestore();
+    await assertSucceeds(getDoc(doc(dbAdmin, "auditLogs", "logA")));
+    await assertFails(getDoc(doc(dbAdmin, "auditLogs", "logB")));
+    await assertFails(getDoc(doc(ctxDoctorA().firestore(), "auditLogs", "logA")));
   });
 
   it("usuario no autenticado no puede leer nada", async () => {
@@ -720,7 +768,7 @@ describe("storage.rules — aislamiento entre centros", () => {
     await assertSucceeds(getBytes(ref(storage, `centros/${CENTRO_A}/pacientes/p1/adjuntos/x.txt`)));
   });
 
-  it("admin puede leer archivos definitivos de cualquier centro", async () => {
+  it("admin NO puede leer archivos definitivos de otro centro", async () => {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       await uploadBytes(
         ref(context.storage(), `centros/${CENTRO_B}/pacientes/p1/adjuntos/x.txt`),
@@ -728,6 +776,17 @@ describe("storage.rules — aislamiento entre centros", () => {
       );
     });
     const storage = ctxAdmin().storage();
+    await assertFails(getBytes(ref(storage, `centros/${CENTRO_B}/pacientes/p1/adjuntos/x.txt`)));
+  });
+
+  it("plataforma puede leer archivos definitivos de cualquier centro", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await uploadBytes(
+        ref(context.storage(), `centros/${CENTRO_B}/pacientes/p1/adjuntos/x.txt`),
+        new Uint8Array([1, 2, 3]),
+      );
+    });
+    const storage = ctxPlataforma().storage();
     await assertSucceeds(getBytes(ref(storage, `centros/${CENTRO_B}/pacientes/p1/adjuntos/x.txt`)));
   });
 

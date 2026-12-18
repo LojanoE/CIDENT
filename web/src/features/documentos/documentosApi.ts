@@ -126,7 +126,9 @@ export async function actualizarEstadoPresupuesto(
 /** Catálogo de tratamientos del centro (nombre + último precio), más usados primero. */
 export async function obtenerCatalogoTratamientos(centroId: string): Promise<TratamientoCatalogo[]> {
   const snap = await getDocs(collection(db, "centros", centroId, "tratamientos"));
-  return snap.docs.map((d) => d.data() as TratamientoCatalogo).sort((a, b) => b.usos - a.usos);
+  return snap.docs
+    .map((d) => ({ ...(d.data() as TratamientoCatalogo), clave: d.id }))
+    .sort((a, b) => (b.usos ?? 0) - (a.usos ?? 0) || a.nombre.localeCompare(b.nombre));
 }
 
 /** IVA usado por última vez en el centro, para prellenar el formulario. */

@@ -12,6 +12,8 @@ export { cambiarPassword } from "./auth/cambiarPassword.js";
 export { actualizarUsuario } from "./auth/actualizarUsuario.js";
 
 export { actualizarCentro } from "./admin/actualizarCentro.js";
+export { guardarTratamiento, eliminarTratamiento } from "./centro/tratamientos.js";
+export { crearCentro } from "./centro/crearCentro.js";
 
 export { eliminarAtencion } from "./atenciones/eliminarAtencion.js";
 export { anularAtencion } from "./atenciones/anularAtencion.js";

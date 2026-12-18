@@ -68,7 +68,7 @@ export const generarConsentimiento = onCall({ region: "southamerica-east1", secr
 
   const docRef = pacienteRef.collection("consents").doc();
   const ahora = new Date().toISOString();
-  const titulo = CONSENTIMIENTOS[plantilla].titulo;
+  const titulo = centro.consentimientos?.[plantilla]?.titulo ?? CONSENTIMIENTOS[plantilla].titulo;
   const hashTexto = createHash("sha256").update(textoFinal, "utf8").digest("hex");
   const nombreArchivo = `Consentimiento_${docRef.id}_${visita.fecha}.pdf`;
   const storagePath = `centros/${paciente.centroId}/pacientes/${patientId}/consentimientos/${nombreArchivo}`;

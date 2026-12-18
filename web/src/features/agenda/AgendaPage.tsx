@@ -1,4 +1,5 @@
 import {
+  HORARIO_POR_DEFECTO,
   diaDe,
   diasDeLaSemana,
   fechaIsoSchema,
@@ -17,6 +18,7 @@ import { Button, EmptyState, Input, Skeleton, estiloBoton } from "../../componen
 import { cn } from "../../lib/cn";
 import { useEnLinea } from "../../lib/useEnLinea";
 import { useEsEscritorio } from "../../lib/useMediaQuery";
+import { useCentroActual } from "../centros/centrosApi";
 import { CitaSheet, type CitaInicial } from "./CitaSheet";
 import { RecordatoriosPanel } from "./RecordatoriosPanel";
 import { useRecordatoriosPendientes } from "./recordatorios";
@@ -57,6 +59,7 @@ interface EstadoSheet {
 
 export function AgendaPage() {
   const { sesion } = useAuth();
+  const horario = useCentroActual(sesion?.centroId).horario ?? HORARIO_POR_DEFECTO;
   const esEscritorio = useEsEscritorio();
   const enLinea = useEnLinea();
   const hoy = useMemo(hoyLocal, []);
@@ -239,6 +242,7 @@ export function AgendaPage() {
           dias={diasVista}
           hoy={hoy}
           citas={visibles}
+          horario={horario}
           colores={colores}
           mostrarProfesional={profesionalElegido === null && profesionales.length > 1}
           compacta={vista === "3dias"}
@@ -254,6 +258,7 @@ export function AgendaPage() {
           dia={dia}
           citas={citasDelDia}
           profesionales={columnas}
+          horario={horario}
           colores={colores}
           onNueva={(hora, profesionalUid) => abrirNueva({ hora, profesionalUid })}
           onAbrir={(cita) => setSheet({ cita })}

@@ -12,7 +12,7 @@ service firebase.storage {
     // Archivos definitivos: lectura solo del propio centro
     match /centros/{centroId}/{allPaths=**} {
       allow read:  if request.auth != null
-                   && (request.auth.token.rol == 'admin'
+                   && (request.auth.token.rol == 'plataforma'
                        || request.auth.token.centroId == centroId);
       allow write: if false;   // solo Cloud Functions
     }

@@ -21,3 +21,4 @@ export * from "./examenes.js";
 export * from "./whatsappDocumento.js";
 export * from "./cie10.js";
 export * from "./auditoria.js";
+export * from "./configuracionCentro.js";

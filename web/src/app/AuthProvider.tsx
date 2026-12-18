@@ -1,4 +1,4 @@
-import type { LoginInput } from "@cident/shared";
+import { ROLES, type LoginInput, type Rol } from "@cident/shared";
 import {
   onAuthStateChanged,
   signInWithCustomToken,
@@ -13,7 +13,7 @@ import { auth, db, functions } from "./firebase";
 export interface Sesion {
   uid: string;
   centroId: string;
-  rol: "admin" | "profesional";
+  rol: Rol;
 }
 
 interface AuthContextValue {
@@ -29,7 +29,7 @@ const CLAVE_SESION = "cident.sesion";
 function leerSesionGuardada(uid: string): Sesion | null {
   try {
     const s = JSON.parse(window.localStorage.getItem(CLAVE_SESION) ?? "null") as Sesion | null;
-    return s && s.uid === uid && typeof s.centroId === "string" && (s.rol === "admin" || s.rol === "profesional")
+    return s && s.uid === uid && typeof s.centroId === "string" && ROLES.includes(s.rol)
       ? s
       : null;
   } catch {
@@ -77,8 +77,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const idTokenResult = await user.getIdTokenResult();
         const centroId = idTokenResult.claims.centroId;
         const rol = idTokenResult.claims.rol;
-        if (typeof centroId === "string" && (rol === "admin" || rol === "profesional")) {
-          const nueva: Sesion = { uid: user.uid, centroId, rol };
+        if (typeof centroId === "string" && typeof rol === "string" && (ROLES as readonly string[]).includes(rol)) {
+          const nueva: Sesion = { uid: user.uid, centroId, rol: rol as Rol };
           guardarSesion(nueva);
           setSesion(nueva);
         } else {

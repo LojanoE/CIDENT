@@ -9,25 +9,21 @@ import {
 } from "@cident/shared";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { httpsCallable } from "firebase/functions";
-import { Building2, ImageUp } from "lucide-react";
+import { ImageUp } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useForm } from "react-hook-form";
 import { functions } from "../../app/firebase";
-import { PageHeader } from "../../components/layout";
 import {
   Button,
   Card,
   CardBody,
-  EmptyState,
   Field,
   Input,
-  Select,
-  Skeleton,
   Textarea,
   useToast,
 } from "../../components/ui";
 import { mensajeError } from "../../lib/mensajeError";
-import { LOGO_RESPALDO, useCentros, useLogoCentroUrl } from "../centros/centrosApi";
+import { LOGO_RESPALDO, useLogoCentroUrl } from "../centros/centrosApi";
 
 const actualizarCentroCallable = httpsCallable<ActualizarCentroInput, { ok: boolean }>(
   functions,
@@ -46,54 +42,6 @@ function leerArchivoBase64(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
-
-export function AdminCentrosPage() {
-  const centros = useCentros();
-  const [centroId, setCentroId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!centroId && centros && centros.length > 0) {
-      setCentroId(centros[0].centroId);
-    }
-  }, [centros, centroId]);
-
-  const centro = centros?.find((c) => c.centroId === centroId) ?? null;
-
-  return (
-    <div className="mx-auto max-w-3xl">
-      <PageHeader title="Centros" description="Datos, logo y pie de página que aparecen en los PDF." />
-
-      {centros === null ? (
-        <div className="space-y-3" aria-busy="true">
-          <Skeleton className="h-11 max-w-xs" />
-          <Skeleton className="h-80" />
-        </div>
-      ) : centros.length === 0 ? (
-        <EmptyState
-          icon={<Building2 aria-hidden className="h-8 w-8" />}
-          title="No hay centros registrados"
-          description="Los centros se crean desde el proceso de alta del sistema."
-        />
-      ) : (
-        <div className="space-y-4">
-          {centros.length > 1 && (
-            <Field label="Centro" className="max-w-xs">
-              <Select value={centroId ?? ""} onChange={(e) => setCentroId(e.target.value)}>
-                {centros.map((c) => (
-                  <option key={c.centroId} value={c.centroId}>
-                    {c.nombre}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          )}
-          {centro && <CentroForm key={centro.centroId} centro={centro} />}
-        </div>
-      )}
-    </div>
-  );
-}
-
 type LogoNuevo = { base64: string; mimeType: "image/png" | "image/jpeg" };
 
 function valoresDe(centro: Centro): ActualizarCentroInput {
@@ -108,7 +56,7 @@ function valoresDe(centro: Centro): ActualizarCentroInput {
   };
 }
 
-function CentroForm({ centro }: { centro: Centro }) {
+export function CentroTab({ centro }: { centro: Centro }) {
   const toast = useToast();
   const [previewLocal, setPreviewLocal] = useState<string | null>(null);
   const [logoNuevo, setLogoNuevo] = useState<LogoNuevo | null>(null);

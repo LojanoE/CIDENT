@@ -71,6 +71,14 @@ const CENTROS = [
 
 const USUARIOS = [
   {
+    usuario: "luna",
+    password: "Luna1234567!",
+    centroId: "plataforma", // centinela: el rol plataforma no pertenece a ningún centro
+    rol: "plataforma",
+    nombreCompleto: "Luna-Dental (plataforma)",
+    registroProfesional: "",
+  },
+  {
     usuario: "admin",
     password: "Admin1234!",
     centroId: "centroA",

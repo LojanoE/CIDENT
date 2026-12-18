@@ -1,4 +1,4 @@
-import { loginSchema } from "@cident/shared";
+import { loginSchema, type Rol } from "@cident/shared";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
@@ -19,7 +19,7 @@ const HASH_DUMMY =
 
 interface UsuarioDoc {
   centroId: string;
-  rol: "admin" | "profesional";
+  rol: Rol;
   activo: boolean;
   failedAttempts: number;
   lockedUntil: string | null;

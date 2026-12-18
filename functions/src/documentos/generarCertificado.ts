@@ -4,7 +4,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { registrarAuditoria } from "../lib/auditoria.js";
-import { requireAuth } from "../lib/guards.js";
+import { esPlataforma, requireAuth } from "../lib/guards.js";
 import { siguienteCodigo } from "../lib/counters.js";
 import { FIRMA_KEK } from "../lib/cifrado.js";
 import { prepararFirma } from "../firma/prepararFirma.js";
@@ -35,8 +35,7 @@ export const generarCertificado = onCall({ region: "southamerica-east1", secrets
     throw new HttpsError("failed-precondition", "La atención está anulada.");
   }
 
-  const esAdmin = contexto.claims.rol === "admin";
-  if (!esAdmin && paciente.centroId !== contexto.claims.centroId) {
+  if (!esPlataforma(contexto) && paciente.centroId !== contexto.claims.centroId) {
     throw new HttpsError("permission-denied", "No pertenece a su centro.");
   }
   if (visita.centroId !== paciente.centroId) {

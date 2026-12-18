@@ -1,10 +1,10 @@
-import { crearUsuarioSchema } from "@cident/shared";
+import { CENTRO_PLATAFORMA, crearUsuarioSchema } from "@cident/shared";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { hashPassword } from "../lib/argon2.js";
 import { registrarAuditoria } from "../lib/auditoria.js";
-import { requireAdmin } from "../lib/guards.js";
+import { esPlataforma, requireAdmin, requireMismoCentro } from "../lib/guards.js";
 import { PEPPER_SECRET } from "../lib/pepper.js";
 
 export const crearUsuario = onCall(
@@ -16,10 +16,23 @@ export const crearUsuario = onCall(
     if (!parsed.success) {
       throw new HttpsError("invalid-argument", "Datos de usuario inválidos.");
     }
-    const { centroId, rol, usuario, password, nombreCompleto, registroProfesional } = parsed.data;
+    const { rol, usuario, password, nombreCompleto, registroProfesional } = parsed.data;
     const usuarioLower = usuario.toLowerCase();
 
     const db = getFirestore();
+
+    // Un admin solo crea usuarios de SU centro y nunca uno de plataforma; plataforma crea en cualquiera.
+    let centroId = parsed.data.centroId;
+    if (rol === "plataforma") {
+      if (!esPlataforma(contexto)) {
+        throw new HttpsError("permission-denied", "Solo Luna-Dental puede crear usuarios de plataforma.");
+      }
+      centroId = CENTRO_PLATAFORMA;
+    } else {
+      requireMismoCentro(contexto, centroId);
+      const centroSnap = await db.collection("centros").doc(centroId).get();
+      if (!centroSnap.exists) throw new HttpsError("not-found", "Centro no encontrado.");
+    }
     const auth = getAuth();
     const usernameRef = db.collection("usernames").doc(usuarioLower);
 
@@ -64,7 +77,7 @@ export const crearUsuario = onCall(
     await registrarAuditoria({
       accion: "usuario_creado",
       uid: contexto.uid,
-      centroId: contexto.claims.centroId,
+      centroId,
       entidad: { tipo: "users", id: uid },
       detalle: { centroId, rol, usuario: usuarioLower },
     });

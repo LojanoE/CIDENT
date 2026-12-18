@@ -1,4 +1,4 @@
-import { Outlet, createBrowserRouter } from "react-router-dom";
+import { Navigate, Outlet, createBrowserRouter } from "react-router-dom";
 import { AppShell } from "../components/layout";
 import { ConsultaPage } from "../features/atenciones/ConsultaPage";
 import { NuevaAtencionPage } from "../features/atenciones/NuevaAtencionPage";
@@ -10,8 +10,15 @@ import { NuevoPacientePage } from "../features/pacientes/NuevoPacientePage";
 import { PacienteDetailPage } from "../features/pacientes/PacienteDetailPage";
 import { PacienteLayout } from "../features/pacientes/PacienteLayout";
 import { PacientesListPage } from "../features/pacientes/PacientesListPage";
+import { useAuth } from "./AuthProvider";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { NoEncontrada, RutaError } from "./RutaError";
+
+/** Inicio: el panel del centro, o la gestión de centros para Luna-Dental (que no tiene centro propio). */
+function InicioSegunRol() {
+  const { sesion } = useAuth();
+  return sesion?.rol === "plataforma" ? <Navigate to="/plataforma" replace /> : <DashboardPage />;
+}
 
 /**
  * Jerarquía de rutas: el marco (`AppShell`) y la sesión se resuelven una sola vez en `/`.
@@ -42,7 +49,7 @@ export const router = createBrowserRouter([
     ),
     errorElement: <RutaError />,
     children: [
-      { index: true, element: <DashboardPage /> },
+      { index: true, element: <InicioSegunRol /> },
       {
         path: "pacientes",
         children: [
@@ -128,7 +135,7 @@ export const router = createBrowserRouter([
       {
         path: "admin",
         element: (
-          <ProtectedRoute rolRequerido="admin">
+          <ProtectedRoute roles={["admin", "plataforma"]}>
             <Outlet />
           </ProtectedRoute>
         ),
@@ -145,13 +152,31 @@ export const router = createBrowserRouter([
               Component: (await import("../features/admin/AuditoriaPage")).AuditoriaPage,
             }),
           },
+          // La edición del centro ahora la hacen sus propios usuarios desde /configuracion.
+          { path: "centros", element: <Navigate to="/configuracion" replace /> },
+        ],
+      },
+      {
+        path: "plataforma",
+        element: (
+          <ProtectedRoute roles={["plataforma"]}>
+            <Outlet />
+          </ProtectedRoute>
+        ),
+        children: [
           {
-            path: "centros",
+            index: true,
             lazy: async () => ({
-              Component: (await import("../features/admin/AdminCentrosPage")).AdminCentrosPage,
+              Component: (await import("../features/plataforma/PlataformaPage")).PlataformaPage,
             }),
           },
         ],
+      },
+      {
+        path: "configuracion",
+        lazy: async () => ({
+          Component: (await import("../features/configuracion/ConfiguracionPage")).ConfiguracionPage,
+        }),
       },
       { path: "*", element: <NoEncontrada /> },
     ],
